@@ -106,9 +106,33 @@ async function loadBirthdays() {
       body: JSON.stringify({ action: 'getBirthdays', userId: currentUserId })
     });
     const data = await resp.json();
-    if (!data.ok) throw new Error(data.error || 'Ошибка доступа');
+    
+    // ОТЛАДКА: Выводим в консоль и на экран, если что-то не так
+    console.log('Ответ сервера:', data);
+    
+    if (!data.ok) {
+      app.innerHTML = `
+        <div class="error" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
+          <p><strong>Ошибка от сервера:</strong></p>
+          <p>${data.error}</p>
+          <p><strong>Полный ответ:</strong></p>
+          <pre style="text-align: left; overflow: auto;">${JSON.stringify(data, null, 2)}</pre>
+        </div>
+      `;
+      return;
+    }
 
     allPeople = data.people || [];
+    
+    if (allPeople.length === 0) {
+      app.innerHTML = `
+        <div class="loading" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
+          Сервер вернул пустой список. Проверьте, что лист <strong>user_${currentUserId}</strong> существует и в нём есть данные.
+        </div>
+      `;
+      return;
+    }
+
     renderMain();
   } catch (e) {
     app.innerHTML = '<div class="error">' + e.message + '</div>';
