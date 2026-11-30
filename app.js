@@ -107,16 +107,17 @@ async function loadBirthdays() {
     });
     const data = await resp.json();
     
-    // ОТЛАДКА: Выводим в консоль и на экран, если что-то не так
-    console.log('Ответ сервера:', data);
-    
+    // ===== ОТЛАДКА В КОНСОЛЬ =====
+    console.log('=== ОТВЕТ СЕРВЕРА ===');
+    console.log(JSON.stringify(data, null, 2));
+    console.log('=== ВСЕ ЛЮДИ ===');
+    console.log(allPeople);
+
     if (!data.ok) {
       app.innerHTML = `
         <div class="error" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
           <p><strong>Ошибка от сервера:</strong></p>
           <p>${data.error}</p>
-          <p><strong>Полный ответ:</strong></p>
-          <pre style="text-align: left; overflow: auto;">${JSON.stringify(data, null, 2)}</pre>
         </div>
       `;
       return;
@@ -124,14 +125,20 @@ async function loadBirthdays() {
 
     allPeople = data.people || [];
     
-    if (allPeople.length === 0) {
-      app.innerHTML = `
-        <div class="loading" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
-          Сервер вернул пустой список. Проверьте, что лист <strong>user_${currentUserId}</strong> существует и в нём есть данные.
-        </div>
-      `;
-      return;
-    }
+    // Считаем, сколько на сегодня и на неделе
+    const today = new Date();
+    const todayMonth = today.getMonth() + 1;
+    const todayDay = today.getDate();
+    
+    const todayPeople = allPeople.filter(p => {
+      const d = parseDate(p.birthDate);
+      return d.month === todayMonth && d.day === todayDay;
+    });
+    
+    const weekPeople = getThisWeekPeople(today);
+    
+    console.log('=== НА СЕГОДНЯ ===', todayPeople);
+    console.log('=== НА НЕДЕЛЕ ===', weekPeople);
 
     renderMain();
   } catch (e) {
