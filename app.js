@@ -7,6 +7,13 @@ let allPeople = [];
 let currentUserId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Если в URL есть ?reset=1 — очищаем сохранённый ID
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('reset') === '1') {
+    localStorage.removeItem('tg_user_id');
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
   initTheme();
   initBackToTop();
   checkAuth();
