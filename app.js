@@ -107,12 +107,6 @@ async function loadBirthdays() {
     });
     const data = await resp.json();
     
-    // ===== ОТЛАДКА В КОНСОЛЬ =====
-    console.log('=== ОТВЕТ СЕРВЕРА ===');
-    console.log(JSON.stringify(data, null, 2));
-    console.log('=== ВСЕ ЛЮДИ ===');
-    console.log(allPeople);
-
     if (!data.ok) {
       app.innerHTML = `
         <div class="error" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
@@ -124,22 +118,6 @@ async function loadBirthdays() {
     }
 
     allPeople = data.people || [];
-    
-    // Считаем, сколько на сегодня и на неделе
-    const today = new Date();
-    const todayMonth = today.getMonth() + 1;
-    const todayDay = today.getDate();
-    
-    const todayPeople = allPeople.filter(p => {
-      const d = parseDate(p.birthDate);
-      return d.month === todayMonth && d.day === todayDay;
-    });
-    
-    const weekPeople = getThisWeekPeople(today);
-    
-    console.log('=== НА СЕГОДНЯ ===', todayPeople);
-    console.log('=== НА НЕДЕЛЕ ===', weekPeople);
-
     renderMain();
   } catch (e) {
     app.innerHTML = '<div class="error">' + e.message + '</div>';
@@ -162,29 +140,30 @@ function renderMain() {
 
   let topHtml = '';
 
-  // 1. Карточка "Сегодня"
-  if (todayPeople.length > 0) {
-    const dateStr = formatDate(today);
-    topHtml += `
-      <div class="card-block">
-        <div class="card-header">
-          ${dateStr}
-          <div style="font-size: 14px; font-weight: 400; color: var(--text); margin-top: 2px;">Сегодня день рождения</div>
-        </div>
-        <div class="card-body">
-          ${todayPeople.map(p => {
-            const age = today.getFullYear() - parseDate(p.birthDate).year;
-            return `
-              <div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')">
-                <span class="row-name">${escapeHtml(p.fullName)}</span>
-                <span class="row-date">${age} лет</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
+  // 1. Карточка "Сегодня" (всегда)
+  const dateStr = formatDate(today);
+  topHtml += `
+    <div class="card-block">
+      <div class="card-header">
+        ${dateStr}
+        <div style="font-size: 14px; font-weight: 400; color: var(--text); margin-top: 2px;">Сегодня день рождения</div>
       </div>
-    `;
-  }
+      <div class="card-body">
+        ${todayPeople.length > 0 
+          ? todayPeople.map(p => {
+              const age = today.getFullYear() - parseDate(p.birthDate).year;
+              return `
+                <div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')">
+                  <span class="row-name">${escapeHtml(p.fullName)}</span>
+                  <span class="row-date">${age} лет</span>
+                </div>
+              `;
+            }).join('')
+          : `<div class="row-item empty-row">Нет именинников</div>`
+        }
+      </div>
+    </div>
+  `;
 
   // 2. Кнопка "Добавить"
   topHtml += `
@@ -193,27 +172,28 @@ function renderMain() {
     </div>
   `;
 
-  // 3. Карточка "На этой неделе"
-  if (weekPeople.length > 0) {
-    topHtml += `
-      <div class="card-block">
-        <div class="card-header">На этой неделе</div>
-        <div class="card-body">
-          ${weekPeople.map(p => {
-            const d = parseDate(p.birthDate);
-            const isPast = d.day < todayDay;
-            const dateLabel = `${d.day} ${getMonthShort(d.month)}`;
-            return `
-              <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
-                <span class="row-name">${escapeHtml(p.fullName)}</span>
-                <span class="row-date">${dateLabel}</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
+  // 3. Карточка "На этой неделе" (всегда)
+  topHtml += `
+    <div class="card-block">
+      <div class="card-header">На этой неделе</div>
+      <div class="card-body">
+        ${weekPeople.length > 0 
+          ? weekPeople.map(p => {
+              const d = parseDate(p.birthDate);
+              const isPast = d.day < todayDay;
+              const dateLabel = `${d.day} ${getMonthShort(d.month)}`;
+              return `
+                <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
+                  <span class="row-name">${escapeHtml(p.fullName)}</span>
+                  <span class="row-date">${dateLabel}</span>
+                </div>
+              `;
+            }).join('')
+          : `<div class="row-item empty-row">Нет именинников</div>`
+        }
       </div>
-    `;
-  }
+    </div>
+  `;
 
   app.innerHTML = `
     ${topHtml}
