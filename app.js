@@ -7,13 +7,6 @@ let allPeople = [];
 let currentUserId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Если в URL есть ?reset=1 — очищаем сохранённый ID
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('reset') === '1') {
-    localStorage.removeItem('tg_user_id');
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
-
   initTheme();
   initBackToTop();
   checkAuth();
@@ -91,6 +84,13 @@ function showLogin() {
     }
   };
 }
+
+// ====== ВЫХОД ======
+window.logout = function() {
+  localStorage.removeItem('tg_user_id');
+  currentUserId = null;
+  location.reload();
+};
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
 async function loadBirthdays() {
@@ -181,6 +181,13 @@ function renderMain() {
           : `<div class="row-item empty-row">Нет именинников</div>`
         }
       </div>
+    </div>
+  `;
+
+  // 4. Кнопка "Выйти"
+  topHtml += `
+    <div style="margin-bottom: 20px; text-align: center;">
+      <button onclick="logout()" style="background: none; border: 1px solid var(--border); color: var(--text-muted); border-radius: 12px; padding: 10px 20px; font-size: 14px; cursor: pointer;">Выйти</button>
     </div>
   `;
 
