@@ -51,9 +51,6 @@ function showLogin() {
       <div class="login-title">Дни рождения</div>
       <div class="login-subtitle">Войдите через Telegram, чтобы продолжить</div>
       <div id="telegram-widget"></div>
-      <div style="margin-top: 20px; font-size: 12px; color: var(--text-muted); text-align: center;">
-        Для теста можно нажать <a href="#" onclick="forceLogin(); return false;">сюда</a>
-      </div>
     </div>
   `;
   document.getElementById('loading')?.classList.add('hidden');
@@ -88,12 +85,6 @@ function showLogin() {
   };
 }
 
-window.forceLogin = function() {
-  currentUserId = '6645520930';
-  localStorage.setItem('tg_user_id', currentUserId);
-  loadBirthdays();
-};
-
 // ====== ЗАГРУЗКА ДАННЫХ ======
 async function loadBirthdays() {
   const app = document.getElementById('app');
@@ -106,16 +97,7 @@ async function loadBirthdays() {
       body: JSON.stringify({ action: 'getBirthdays', userId: currentUserId })
     });
     const data = await resp.json();
-    
-    if (!data.ok) {
-      app.innerHTML = `
-        <div class="error" style="padding: 20px; background: #fff3f3; border-radius: 10px; margin: 16px;">
-          <p><strong>Ошибка от сервера:</strong></p>
-          <p>${data.error}</p>
-        </div>
-      `;
-      return;
-    }
+    if (!data.ok) throw new Error(data.error || 'Ошибка доступа');
 
     allPeople = data.people || [];
     renderMain();
@@ -140,7 +122,7 @@ function renderMain() {
 
   let topHtml = '';
 
-  // 1. Карточка "Сегодня" (всегда)
+  // 1. Карточка "Сегодня"
   const dateStr = formatDate(today);
   topHtml += `
     <div class="card-block">
@@ -172,7 +154,7 @@ function renderMain() {
     </div>
   `;
 
-  // 3. Карточка "На этой неделе" (всегда)
+  // 3. Карточка "На этой неделе"
   topHtml += `
     <div class="card-block">
       <div class="card-header">На этой неделе</div>
