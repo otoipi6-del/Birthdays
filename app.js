@@ -8,6 +8,13 @@ let currentUserId = null;
 let currentTab = 'all';
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Сброс при выходе
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('reset') === '1') {
+    localStorage.removeItem('tg_user_id');
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
   initTheme();
   initBackToTop();
   initTabs();
@@ -116,11 +123,12 @@ function showLogin() {
   };
 }
 
-// ====== ВЫХОД ======
+// ====== ВЫХОД (С ПРИНУДИТЕЛЬНЫМ СБРОСОМ) ======
 window.logout = function() {
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
-  location.reload();
+  // Перезагружаем страницу с параметром reset, чтобы виджет не запоминал аккаунт
+  window.location.href = window.location.pathname + '?reset=1';
 };
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
@@ -139,7 +147,6 @@ async function loadBirthdays() {
 
     allPeople = data.people || [];
     
-    // После загрузки данных всегда показываем главный экран (или текущую вкладку)
     if (currentTab === 'settings') {
       renderSettings();
     } else {
@@ -217,11 +224,93 @@ function renderMain() {
     </div>
   `;
 
+  // 3. Сортировка по группам (кнопки)
+  const groups = getUniqueGroups();
+  if (groups.length > 0) {
+    topHtml += `
+      <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap;">
+        ${groups.map(g => `
+          <button onclick="filterByGroup('${escapeHtml(g)}')" 
+                  style="background: var(--accent-light); color: var(--accent); border: none; border-radius: 20px; padding: 6px 14px; margin-right: 8px; font-size: 13px; cursor: pointer;">
+            ${escapeHtml(g)}
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
   app.innerHTML = `
     ${topHtml}
     <section id="allMonths" class="months-container"></section>
   `;
   renderAllMonths();
+}
+
+// ====== ФИЛЬТР ПО ГРУППЕ ======
+window.filterByGroup = function(groupName) {
+  if (!groupName) {
+    renderAllMonths();
+    return;
+  }
+  const filtered = allPeople.filter(p => p.group === groupName);
+  renderFilteredMonths(filtered);
+};
+
+function renderFilteredMonths(peopleList) {
+  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                      'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const now = new Date();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+
+  const container = document.getElementById('allMonths');
+  if (!container) return;
+
+  const order = [];
+  for (let i = 0; i < 12; i++) {
+    let m = curMonth + i;
+    if (m > 12) m -= 12;
+    order.push(m);
+  }
+
+  container.innerHTML = order.map(m => {
+    const name = monthNames[m - 1];
+    const people = peopleList
+      .filter(p => parseDate(p.birthDate).month === m)
+      .sort((a, b) => parseDate(a.birthDate).day - parseDate(b.birthDate).day);
+    
+    let rows = '';
+    if (people.length === 0) {
+      rows = `<div class="row-item empty-row">Нет именинников</div>`;
+    } else {
+      rows = people.map(p => {
+        const d = parseDate(p.birthDate);
+        const isPast = m < curMonth || (m === curMonth && d.day < curDay);
+        const dateLabel = `${d.day} ${getMonthShort(m)}`;
+        return `
+          <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
+            <span class="row-name">${escapeHtml(p.fullName)}</span>
+            <span class="row-date">${dateLabel}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    return `
+      <div class="month-card">
+        <div class="month-header">${name}</div>
+        <div class="month-body">${rows}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getUniqueGroups() {
+  const groups = new Set();
+  allPeople.forEach(p => {
+    if (p.group) groups.add(p.group);
+  });
+  return Array.from(groups);
 }
 
 // ====== ЭКРАН НАСТРОЕК ======
@@ -236,12 +325,18 @@ function renderSettings() {
     rows = `<div class="row-item empty-row">Список пуст</div>`;
   } else {
     rows = allPeople.map(p => `
-      <div class="row-item" style="justify-content: space-between;">
-        <span class="row-name">${escapeHtml(p.fullName)}</span>
-        <button onclick="deletePerson(${p.rowIndex}, '${escapeHtml(p.fullName)}')" 
-                style="background: none; border: none; color: #d32f2f; font-size: 20px; cursor: pointer; padding: 0 8px;">
-          🗑
-        </button>
+      <div class="row-item" style="justify-content: space-between; align-items: center;">
+        <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
+        <div style="display: flex; gap: 8px;">
+          <button onclick="editPerson(${p.rowIndex})" 
+                  style="background: none; border: none; color: var(--accent); font-size: 18px; cursor: pointer; padding: 0 4px;">
+            ✏️
+          </button>
+          <button onclick="deletePerson(${p.rowIndex}, '${escapeHtml(p.fullName)}')" 
+                  style="background: none; border: none; color: #d32f2f; font-size: 18px; cursor: pointer; padding: 0 4px;">
+            🗑
+          </button>
+        </div>
       </div>
     `).join('');
   }
@@ -281,54 +376,73 @@ window.deletePerson = async function(rowIndex, name) {
   }
 };
 
-// ====== ФОРМА ДОБАВЛЕНИЯ ======
-window.openAddForm = function() {
+// ====== РЕДАКТИРОВАНИЕ ======
+window.editPerson = function(rowIndex) {
+  const person = allPeople.find(p => p.rowIndex === rowIndex);
+  if (!person) return;
+
+  // Открываем форму добавления, но с заполненными полями
+  openAddForm(true, person);
+};
+
+// ====== ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ ======
+window.openAddForm = function(isEdit = false, person = null) {
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
   modal.id = 'addModal';
+  
+  const title = isEdit ? 'Редактировать именинника' : 'Добавить именинника';
+  const surname = person ? person.fullName.split(' ')[0] || '' : '';
+  const name = person ? person.fullName.split(' ')[1] || '' : '';
+  const patronymic = person ? person.fullName.split(' ')[2] || '' : '';
+  const birthDate = person ? person.birthDate : '';
+  const telegram = person ? person.telegramUsername || '' : '';
+  const telegramId = person ? person.telegramId || '' : '';
+  const group = person ? person.group || '' : '';
+
+  const groupOptions = ['', 'Родственники', 'Друзья', 'Коллеги', 'Другое'].map(g => 
+    `<option value="${g}" ${group === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
+  ).join('');
+
   modal.innerHTML = `
     <div class="modal-content">
       <div class="modal-header">
-        <h2>Добавить именинника</h2>
+        <h2>${title}</h2>
         <button onclick="closeAddForm()" class="close-btn">&times;</button>
       </div>
-      <form id="addForm" onsubmit="submitAddForm(event)">
+      <form id="addForm" onsubmit="submitAddForm(event, ${isEdit}, ${person ? person.rowIndex : 'null'})">
         <div class="form-group">
           <label>Фамилия *</label>
-          <input type="text" id="addSurname" required>
+          <input type="text" id="addSurname" value="${escapeHtml(surname)}" required>
         </div>
         <div class="form-group">
           <label>Имя *</label>
-          <input type="text" id="addName" required>
+          <input type="text" id="addName" value="${escapeHtml(name)}" required>
         </div>
         <div class="form-group">
           <label>Отчество</label>
-          <input type="text" id="addPatronymic">
+          <input type="text" id="addPatronymic" value="${escapeHtml(patronymic)}">
         </div>
         <div class="form-group">
           <label>Дата рождения *</label>
-          <input type="date" id="addBirthDate" required>
+          <input type="date" id="addBirthDate" value="${birthDate}" required>
         </div>
         <div class="form-group">
           <label>Telegram (username)</label>
-          <input type="text" id="addTelegram" placeholder="@username">
+          <input type="text" id="addTelegram" value="${escapeHtml(telegram)}" placeholder="@username">
         </div>
         <div class="form-group">
           <label>ID Telegram (без @)</label>
-          <input type="text" id="addTelegramId" placeholder="123456789">
+          <input type="text" id="addTelegramId" value="${escapeHtml(telegramId)}" placeholder="123456789">
         </div>
         <div class="form-group">
           <label>Группа</label>
           <select id="addGroupSelect" onchange="toggleCustomGroup()">
-            <option value="">— не указана —</option>
-            <option value="Родственники">Родственники</option>
-            <option value="Друзья">Друзья</option>
-            <option value="Коллеги">Коллеги</option>
-            <option value="Другое">Другое (ввести своё)</option>
+            ${groupOptions}
           </select>
-          <input type="text" id="addGroupCustom" placeholder="Своя группа" style="margin-top: 8px; display: none;">
+          <input type="text" id="addGroupCustom" value="${group === 'Другое' ? group : ''}" placeholder="Своя группа" style="margin-top: 8px; display: ${group === 'Другое' ? 'block' : 'none'};">
         </div>
-        <button type="submit" class="submit-btn" id="addSubmitBtn">Сохранить</button>
+        <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
       </form>
     </div>
   `;
@@ -351,7 +465,7 @@ window.closeAddForm = function() {
   if (modal) modal.remove();
 };
 
-window.submitAddForm = async function(event) {
+window.submitAddForm = async function(event, isEdit, rowIndex) {
   event.preventDefault();
   
   const btn = document.getElementById('addSubmitBtn');
@@ -372,18 +486,20 @@ window.submitAddForm = async function(event) {
     group: finalGroup
   };
 
+  const action = isEdit ? 'updateBirthday' : 'addBirthday';
+
   try {
     const resp = await fetch(GAS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: 'addBirthday', userId: currentUserId, data })
+      body: JSON.stringify({ action, userId: currentUserId, rowIndex, data })
     });
     const result = await resp.json();
     
     if (!result.ok) {
       alert('Ошибка: ' + (result.error || 'Не удалось сохранить'));
       btn.disabled = false;
-      btn.textContent = 'Сохранить';
+      btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
       return;
     }
 
@@ -392,7 +508,7 @@ window.submitAddForm = async function(event) {
   } catch (e) {
     alert('Ошибка соединения: ' + e.message);
     btn.disabled = false;
-    btn.textContent = 'Сохранить';
+    btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
   }
 };
 
@@ -438,50 +554,7 @@ window.showPerson = function(fullName) {
 
 // ====== ВСЕ 12 МЕСЯЦЕВ ======
 function renderAllMonths() {
-  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
-                      'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const now = new Date();
-  const curMonth = now.getMonth() + 1;
-  const curDay = now.getDate();
-
-  const container = document.getElementById('allMonths');
-  if (!container) return;
-
-  const order = [];
-  for (let i = 0; i < 12; i++) {
-    let m = curMonth + i;
-    if (m > 12) m -= 12;
-    order.push(m);
-  }
-
-  container.innerHTML = order.map(m => {
-    const name = monthNames[m - 1];
-    const people = getAllMonthPeople(m);
-    
-    let rows = '';
-    if (people.length === 0) {
-      rows = `<div class="row-item empty-row">Нет именинников</div>`;
-    } else {
-      rows = people.map(p => {
-        const d = parseDate(p.birthDate);
-        const isPast = m < curMonth || (m === curMonth && d.day < curDay);
-        const dateLabel = `${d.day} ${getMonthShort(m)}`;
-        return `
-          <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
-            <span class="row-name">${escapeHtml(p.fullName)}</span>
-            <span class="row-date">${dateLabel}</span>
-          </div>
-        `;
-      }).join('');
-    }
-
-    return `
-      <div class="month-card">
-        <div class="month-header">${name}</div>
-        <div class="month-body">${rows}</div>
-      </div>
-    `;
-  }).join('');
+  renderFilteredMonths(allPeople);
 }
 
 // ====== УТИЛИТЫ ======
