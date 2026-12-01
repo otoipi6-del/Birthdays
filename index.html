@@ -21,16 +21,13 @@
   <main id="app" class="app-main">
     <div id="loading" class="loading">Загрузка...</div>
     <div id="error" class="error hidden"></div>
-    <section id="todayCard" class="card-section"></section>
-    <section id="weekCard" class="card-section hidden"></section>
-    <section id="monthCard" class="card-section hidden"></section>
-    <section id="allMonths" class="months-container"></section>
   </main>
 
   <footer class="app-footer">
     <nav class="footer-nav">
       <button class="nav-btn active" data-tab="all">📅 Все</button>
-      <button class="nav-btn" data-tab="settings" disabled>⚙️ Настройки</button>
+      <button class="nav-btn" data-tab="settings">⚙️ Настройки</button>
+      <button onclick="logout()" class="nav-btn" style="color: #d32f2f;">🚪 Выйти</button>
     </nav>
   </footer>
 
