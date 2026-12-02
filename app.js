@@ -8,6 +8,13 @@ let currentUserId = null;
 let currentTab = 'all';
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Проверяем, не вернулись ли мы с официального выхода Telegram
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('logged_out') === '1') {
+    // Очищаем историю, чтобы убрать параметр из URL
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
   initTheme();
   initBackToTop();
   initTabs();
@@ -39,7 +46,7 @@ function initBackToTop() {
 function initTabs() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (!currentUserId) return; // Если не авторизован, вкладки не работают
+      if (!currentUserId) return;
       
       const tab = btn.dataset.tab;
       if (tab === currentTab) return;
@@ -79,7 +86,6 @@ function checkAuth() {
 }
 
 function showLoginScreen() {
-  // Скрываем футер и шапку
   document.querySelector('.app-header').style.display = 'none';
   document.querySelector('.app-footer').style.display = 'none';
   
@@ -92,6 +98,10 @@ function showLoginScreen() {
     </div>
   `;
   document.getElementById('loading')?.classList.add('hidden');
+
+  // Очищаем старый виджет, если он был
+  const oldWidget = document.getElementById('telegram-widget');
+  if (oldWidget) oldWidget.innerHTML = '';
 
   const script = document.createElement('script');
   script.src = 'https://telegram.org/js/telegram-widget.js?22';
@@ -129,12 +139,16 @@ function showAppInterface() {
   document.querySelector('.app-footer').style.display = 'block';
 }
 
-// ====== ВЫХОД ======
+// ====== ВЫХОД (ПРИНУДИТЕЛЬНЫЙ СБРОС СЕССИИ TELEGRAM) ======
 window.logout = function() {
+  // Очищаем локальные данные
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
-  showLoginScreen();
-  updateTabButtons();
+  
+  // Перенаправляем на официальный URL выхода Telegram
+  // После выхода Telegram вернёт пользователя на наш сайт с параметром logged_out=1
+  const returnUrl = encodeURIComponent(window.location.origin + window.location.pathname + '?logged_out=1');
+  window.location.href = `https://oauth.telegram.org/logout?return_to=${returnUrl}`;
 };
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
@@ -230,7 +244,7 @@ function renderMain() {
     </div>
   `;
 
-  // 3. Навигация по группам (кнопки "Все" и группы)
+  // 3. Навигация по группам
   const groups = getUniqueGroups();
   if (groups.length > 0) {
     topHtml += `
