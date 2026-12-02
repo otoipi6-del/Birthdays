@@ -8,13 +8,6 @@ let currentUserId = null;
 let currentTab = 'all';
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Сброс при выходе
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('reset') === '1') {
-    localStorage.removeItem('tg_user_id');
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
-
   initTheme();
   initBackToTop();
   initTabs();
@@ -46,6 +39,8 @@ function initBackToTop() {
 function initTabs() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (!currentUserId) return; // Если не авторизован, вкладки не работают
+      
       const tab = btn.dataset.tab;
       if (tab === currentTab) return;
       
@@ -76,13 +71,18 @@ function checkAuth() {
   const savedId = localStorage.getItem('tg_user_id');
   if (savedId) {
     currentUserId = savedId;
+    showAppInterface();
     loadBirthdays();
   } else {
-    showLogin();
+    showLoginScreen();
   }
 }
 
-function showLogin() {
+function showLoginScreen() {
+  // Скрываем футер и шапку
+  document.querySelector('.app-header').style.display = 'none';
+  document.querySelector('.app-footer').style.display = 'none';
+  
   const app = document.getElementById('app');
   app.innerHTML = `
     <div class="login-container">
@@ -116,6 +116,7 @@ function showLogin() {
       }
       currentUserId = data.userId;
       localStorage.setItem('tg_user_id', data.userId);
+      showAppInterface();
       loadBirthdays();
     } catch (e) {
       alert('Ошибка соединения: ' + e.message);
@@ -123,12 +124,17 @@ function showLogin() {
   };
 }
 
-// ====== ВЫХОД (С ПРИНУДИТЕЛЬНЫМ СБРОСОМ) ======
+function showAppInterface() {
+  document.querySelector('.app-header').style.display = 'flex';
+  document.querySelector('.app-footer').style.display = 'block';
+}
+
+// ====== ВЫХОД ======
 window.logout = function() {
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
-  // Перезагружаем страницу с параметром reset, чтобы виджет не запоминал аккаунт
-  window.location.href = window.location.pathname + '?reset=1';
+  showLoginScreen();
+  updateTabButtons();
 };
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
@@ -224,11 +230,15 @@ function renderMain() {
     </div>
   `;
 
-  // 3. Сортировка по группам (кнопки)
+  // 3. Навигация по группам (кнопки "Все" и группы)
   const groups = getUniqueGroups();
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap;">
+        <button onclick="filterByGroup('')" 
+                style="background: var(--accent); color: #fff; border: none; border-radius: 20px; padding: 6px 14px; margin-right: 8px; font-size: 13px; cursor: pointer;">
+          Все
+        </button>
         ${groups.map(g => `
           <button onclick="filterByGroup('${escapeHtml(g)}')" 
                   style="background: var(--accent-light); color: var(--accent); border: none; border-radius: 20px; padding: 6px 14px; margin-right: 8px; font-size: 13px; cursor: pointer;">
@@ -380,8 +390,6 @@ window.deletePerson = async function(rowIndex, name) {
 window.editPerson = function(rowIndex) {
   const person = allPeople.find(p => p.rowIndex === rowIndex);
   if (!person) return;
-
-  // Открываем форму добавления, но с заполненными полями
   openAddForm(true, person);
 };
 
