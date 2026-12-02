@@ -8,21 +8,34 @@ let currentUserId = null;
 let currentTab = 'all';
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Обработка возврата после выхода
-  const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('logged_out') === '1') {
-    localStorage.removeItem('tg_user_id');
-    window.history.replaceState({}, document.title, window.location.pathname);
-  }
-
   initTheme();
   initBackToTop();
   initTabs();
   checkAuth();
 });
 
-function initBackToTop() { /* ... код без изменений ... */ }
+// ====== КНОПКА "НАВЕРХ" ======
+function initBackToTop() {
+  const btn = document.createElement('button');
+  btn.id = 'backToTopBtn';
+  btn.innerHTML = '↑';
+  btn.title = 'Наверх';
+  document.body.appendChild(btn);
 
+  btn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 300) {
+      btn.classList.add('show');
+    } else {
+      btn.classList.remove('show');
+    }
+  });
+}
+
+// ====== ВКЛАДКИ ======
 function initTabs() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -31,13 +44,26 @@ function initTabs() {
       if (tab === currentTab) return;
       currentTab = tab;
       updateTabButtons();
-      if (currentTab === 'settings') renderSettings(); else renderMain();
+      if (currentTab === 'settings') {
+        renderSettings();
+      } else {
+        renderMain();
+      }
     });
   });
 }
 
-function updateTabButtons() { /* ... без изменений ... */ }
+function updateTabButtons() {
+  document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
+    if (btn.dataset.tab === currentTab) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+}
 
+// ====== АВТОРИЗАЦИЯ ======
 function checkAuth() {
   const savedId = localStorage.getItem('tg_user_id');
   if (savedId) {
@@ -66,9 +92,8 @@ function showLoginScreen() {
   const oldWidget = document.getElementById('telegram-widget');
   if (oldWidget) oldWidget.innerHTML = '';
 
-  // Добавляем случайный параметр, чтобы избежать кэширования
   const script = document.createElement('script');
-  script.src = 'https://telegram.org/js/telegram-widget.js?22&t=' + Date.now();
+  script.src = 'https://telegram.org/js/telegram-widget.js?22';
   script.setAttribute('data-telegram-login', BOT_USERNAME);
   script.setAttribute('data-size', 'large');
   script.setAttribute('data-radius', '12');
@@ -84,12 +109,17 @@ function showLoginScreen() {
         body: JSON.stringify({ action: 'login', authData: user })
       });
       const data = await resp.json();
-      if (!data.ok) { alert('Сервер: ' + (data.error || 'Ошибка')); return; }
+      if (!data.ok) {
+        alert('Сервер: ' + (data.error || 'Ошибка'));
+        return;
+      }
       currentUserId = data.userId;
       localStorage.setItem('tg_user_id', data.userId);
       showAppInterface();
       loadBirthdays();
-    } catch (e) { alert('Ошибка соединения: ' + e.message); }
+    } catch (e) {
+      alert('Ошибка соединения: ' + e.message);
+    }
   };
 }
 
@@ -98,18 +128,41 @@ function showAppInterface() {
   document.querySelector('.app-footer').style.display = 'block';
 }
 
-// ====== ИСПРАВЛЕННЫЙ ВЫХОД ======
+// ====== ВЫХОД ======
 window.logout = function() {
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
-  
-  // Перенаправляем на официальный логаут Telegram
-  const returnUrl = encodeURIComponent(window.location.origin + window.location.pathname + '?logged_out=1');
-  window.location.href = `https://oauth.telegram.org/logout?return_to=${returnUrl}`;
+  showLoginScreen();
+  updateTabButtons();
 };
 
-async function loadBirthdays() { /* ... без изменений ... */ }
+// ====== ЗАГРУЗКА ДАННЫХ ======
+async function loadBirthdays() {
+  const app = document.getElementById('app');
+  app.innerHTML = '<div class="loading">Загрузка...</div>';
 
+  try {
+    const resp = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'getBirthdays', userId: currentUserId })
+    });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || 'Ошибка доступа');
+
+    allPeople = data.people || [];
+    
+    if (currentTab === 'settings') {
+      renderSettings();
+    } else {
+      renderMain();
+    }
+  } catch (e) {
+    app.innerHTML = '<div class="error">' + e.message + '</div>';
+  }
+}
+
+// ====== ГЛАВНЫЙ ЭКРАН ======
 function renderMain() {
   currentTab = 'all';
   updateTabButtons();
@@ -129,7 +182,7 @@ function renderMain() {
 
   let topHtml = '';
 
-  // ===== КНОПКИ ГРУПП ПЕРЕМЕЩЕНЫ ВВЕРХ =====
+  // ===== КНОПКИ ГРУПП (СВЕРХУ, НАД "СЕГОДНЯ") =====
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0;">
@@ -202,30 +255,415 @@ function renderMain() {
   renderAllMonths();
 }
 
+// ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
-  if (!groupName) { renderAllMonths(); return; }
+  if (!groupName) {
+    renderAllMonths();
+    return;
+  }
   const filtered = allPeople.filter(p => p.group === groupName);
   renderFilteredMonths(filtered);
 };
 
-function renderFilteredMonths(peopleList) { /* ... без изменений ... */ }
-function getUniqueGroups() { /* ... без изменений ... */ }
-function renderSettings() { /* ... без изменений ... */ }
-window.deletePerson = async function(rowIndex, name) { /* ... без изменений ... */ };
-window.editPerson = function(rowIndex) { /* ... без изменений ... */ };
-window.openAddForm = function(isEdit = false, person = null) { /* ... без изменений ... */ };
-window.toggleCustomGroup = function() { /* ... без изменений ... */ };
-window.closeAddForm = function() { /* ... без изменений ... */ };
-window.submitAddForm = async function(event, isEdit, rowIndex) { /* ... без изменений ... */ };
-window.showPerson = function(fullName) { /* ... без изменений ... */ };
-function renderAllMonths() { renderFilteredMonths(allPeople); }
-function formatDate(date) { /* ... без изменений ... */ }
-function getMonthShort(monthNum) { /* ... без изменений ... */ }
-function parseDate(str) { /* ... без изменений ... */ }
-function getAllMonthPeople(month) { /* ... без изменений ... */ }
-function getThisWeekPeople(today) { /* ... без изменений ... */ }
-const GREETING_TEMPLATES = [ /* ... без изменений ... */ ];
-function generateGreeting(person) { /* ... без изменений ... */ }
-function initTheme() { /* ... без изменений ... */ }
-function updateThemeIcon() { /* ... без изменений ... */ }
-function escapeHtml(str) { /* ... без изменений ... */ }
+function renderFilteredMonths(peopleList) {
+  const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                      'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const now = new Date();
+  const curMonth = now.getMonth() + 1;
+  const curDay = now.getDate();
+
+  const container = document.getElementById('allMonths');
+  if (!container) return;
+
+  const order = [];
+  for (let i = 0; i < 12; i++) {
+    let m = curMonth + i;
+    if (m > 12) m -= 12;
+    order.push(m);
+  }
+
+  container.innerHTML = order.map(m => {
+    const name = monthNames[m - 1];
+    const people = peopleList
+      .filter(p => parseDate(p.birthDate).month === m)
+      .sort((a, b) => parseDate(a.birthDate).day - parseDate(b.birthDate).day);
+    
+    let rows = '';
+    if (people.length === 0) {
+      rows = `<div class="row-item empty-row">Нет именинников</div>`;
+    } else {
+      rows = people.map(p => {
+        const d = parseDate(p.birthDate);
+        const isPast = m < curMonth || (m === curMonth && d.day < curDay);
+        const dateLabel = `${d.day} ${getMonthShort(m)}`;
+        return `
+          <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
+            <span class="row-name">${escapeHtml(p.fullName)}</span>
+            <span class="row-date">${dateLabel}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    return `
+      <div class="month-card">
+        <div class="month-header">${name}</div>
+        <div class="month-body">${rows}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getUniqueGroups() {
+  const groups = new Set();
+  allPeople.forEach(p => {
+    if (p.group) groups.add(p.group);
+  });
+  return Array.from(groups);
+}
+
+// ====== ЭКРАН НАСТРОЕК ======
+function renderSettings() {
+  currentTab = 'settings';
+  updateTabButtons();
+
+  const app = document.getElementById('app');
+  
+  let rows = '';
+  if (allPeople.length === 0) {
+    rows = `<div class="row-item empty-row">Список пуст</div>`;
+  } else {
+    rows = allPeople.map(p => `
+      <div class="row-item" style="justify-content: space-between; align-items: center;">
+        <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
+        <div style="display: flex; gap: 8px;">
+          <button onclick="editPerson(${p.rowIndex})" 
+                  style="background: none; border: none; color: var(--accent); font-size: 18px; cursor: pointer; padding: 0 4px;">
+            ✏️
+          </button>
+          <button onclick="deletePerson(${p.rowIndex}, '${escapeHtml(p.fullName)}')" 
+                  style="background: none; border: none; color: #d32f2f; font-size: 18px; cursor: pointer; padding: 0 4px;">
+            🗑
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  app.innerHTML = `
+    <div class="card-block">
+      <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <span>Редактирование списка</span>
+        <button onclick="openAddForm()" class="add-btn" style="padding: 8px 16px; font-size: 14px;">+ Добавить</button>
+      </div>
+      <div class="card-body">
+        ${rows}
+      </div>
+    </div>
+  `;
+}
+
+window.deletePerson = async function(rowIndex, name) {
+  if (!confirm(`Удалить «${name}» из списка?`)) return;
+
+  try {
+    const resp = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'deleteBirthday', userId: currentUserId, rowIndex })
+    });
+    const result = await resp.json();
+    
+    if (!result.ok) {
+      alert('Ошибка: ' + (result.error || 'Не удалось удалить'));
+      return;
+    }
+
+    loadBirthdays();
+  } catch (e) {
+    alert('Ошибка соединения: ' + e.message);
+  }
+};
+
+// ====== РЕДАКТИРОВАНИЕ ======
+window.editPerson = function(rowIndex) {
+  const person = allPeople.find(p => p.rowIndex === rowIndex);
+  if (!person) return;
+  openAddForm(true, person);
+};
+
+// ====== ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ ======
+window.openAddForm = function(isEdit = false, person = null) {
+  const modal = document.createElement('div');
+  modal.className = 'modal-overlay';
+  modal.id = 'addModal';
+  
+  const title = isEdit ? 'Редактировать именинника' : 'Добавить именинника';
+  const surname = person ? person.fullName.split(' ')[0] || '' : '';
+  const name = person ? person.fullName.split(' ')[1] || '' : '';
+  const patronymic = person ? person.fullName.split(' ')[2] || '' : '';
+  const birthDate = person ? person.birthDate : '';
+  const telegram = person ? person.telegramUsername || '' : '';
+  const telegramId = person ? person.telegramId || '' : '';
+  const group = person ? person.group || '' : '';
+
+  const groupOptions = ['', 'Родственники', 'Друзья', 'Коллеги', 'Другое'].map(g => 
+    `<option value="${g}" ${group === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
+  ).join('');
+
+  modal.innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>${title}</h2>
+        <button onclick="closeAddForm()" class="close-btn">&times;</button>
+      </div>
+      <form id="addForm" onsubmit="submitAddForm(event, ${isEdit}, ${person ? person.rowIndex : 'null'})">
+        <div class="form-group">
+          <label>Фамилия *</label>
+          <input type="text" id="addSurname" value="${escapeHtml(surname)}" required>
+        </div>
+        <div class="form-group">
+          <label>Имя *</label>
+          <input type="text" id="addName" value="${escapeHtml(name)}" required>
+        </div>
+        <div class="form-group">
+          <label>Отчество</label>
+          <input type="text" id="addPatronymic" value="${escapeHtml(patronymic)}">
+        </div>
+        <div class="form-group">
+          <label>Дата рождения *</label>
+          <input type="date" id="addBirthDate" value="${birthDate}" required>
+        </div>
+        <div class="form-group">
+          <label>Telegram (username)</label>
+          <input type="text" id="addTelegram" value="${escapeHtml(telegram)}" placeholder="@username">
+        </div>
+        <div class="form-group">
+          <label>ID Telegram (без @)</label>
+          <input type="text" id="addTelegramId" value="${escapeHtml(telegramId)}" placeholder="123456789">
+        </div>
+        <div class="form-group">
+          <label>Группа</label>
+          <select id="addGroupSelect" onchange="toggleCustomGroup()">
+            ${groupOptions}
+          </select>
+          <input type="text" id="addGroupCustom" value="${group === 'Другое' ? group : ''}" placeholder="Своя группа" style="margin-top: 8px; display: ${group === 'Другое' ? 'block' : 'none'};">
+        </div>
+        <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(modal);
+};
+
+window.toggleCustomGroup = function() {
+  const select = document.getElementById('addGroupSelect');
+  const customInput = document.getElementById('addGroupCustom');
+  if (select.value === 'Другое') {
+    customInput.style.display = 'block';
+  } else {
+    customInput.style.display = 'none';
+    customInput.value = '';
+  }
+};
+
+window.closeAddForm = function() {
+  const modal = document.getElementById('addModal');
+  if (modal) modal.remove();
+};
+
+window.submitAddForm = async function(event, isEdit, rowIndex) {
+  event.preventDefault();
+  
+  const btn = document.getElementById('addSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = 'Сохранение...';
+
+  const groupSelect = document.getElementById('addGroupSelect').value;
+  const groupCustom = document.getElementById('addGroupCustom').value.trim();
+  const finalGroup = groupSelect === 'Другое' ? groupCustom : groupSelect;
+
+  const data = {
+    surname: document.getElementById('addSurname').value.trim(),
+    name: document.getElementById('addName').value.trim(),
+    patronymic: document.getElementById('addPatronymic').value.trim(),
+    birthDate: document.getElementById('addBirthDate').value,
+    telegram: document.getElementById('addTelegram').value.trim(),
+    telegramId: document.getElementById('addTelegramId').value.trim(),
+    group: finalGroup
+  };
+
+  const action = isEdit ? 'updateBirthday' : 'addBirthday';
+
+  try {
+    const resp = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action, userId: currentUserId, rowIndex, data })
+    });
+    const result = await resp.json();
+    
+    if (!result.ok) {
+      alert('Ошибка: ' + (result.error || 'Не удалось сохранить'));
+      btn.disabled = false;
+      btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
+      return;
+    }
+
+    closeAddForm();
+    loadBirthdays();
+  } catch (e) {
+    alert('Ошибка соединения: ' + e.message);
+    btn.disabled = false;
+    btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
+  }
+};
+
+// ====== ПОДРОБНАЯ КАРТОЧКА ======
+window.showPerson = function(fullName) {
+  const person = allPeople.find(p => p.fullName === fullName);
+  if (!person) return;
+
+  const app = document.getElementById('app');
+  const today = new Date();
+  const birthYear = parseDate(person.birthDate).year;
+  const age = today.getFullYear() - birthYear;
+  const greeting = generateGreeting(person);
+  
+  let tgLink = '#';
+  if (person.telegramId) {
+    tgLink = `tg://user?id=${person.telegramId}`;
+  } else if (person.telegramUsername) {
+    tgLink = `https://t.me/${person.telegramUsername.replace('@', '')}`;
+  }
+
+  app.innerHTML = `
+    <div style="padding: 10px 0;">
+      <button onclick="renderMain()" class="back-btn">← Назад</button>
+    </div>
+    <div class="person-detail-card">
+      <div class="name">${escapeHtml(person.fullName)}</div>
+      <div class="age">${age} <span class="age-label">лет</span></div>
+      <div class="birth-date">Дата рождения: ${formatDate(new Date(person.birthDate))}</div>
+      ${person.group ? `<div class="birth-date">Группа: ${escapeHtml(person.group)}</div>` : ''}
+      
+      <a href="${tgLink}" target="_blank" class="greet-btn">
+        ✈️ Написать в Telegram
+      </a>
+      
+      <div class="greeting-box">
+        <div class="greeting-title">Поздравление:</div>
+        <div class="greeting-text">${escapeHtml(greeting)}</div>
+      </div>
+    </div>
+  `;
+};
+
+// ====== ВСЕ 12 МЕСЯЦЕВ ======
+function renderAllMonths() {
+  renderFilteredMonths(allPeople);
+}
+
+// ====== УТИЛИТЫ ======
+function formatDate(date) {
+  const months = ['января','февраля','марта','апреля','мая','июня',
+                  'июля','августа','сентября','октября','ноября','декабря'];
+  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function getMonthShort(monthNum) {
+  const months = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+  return months[monthNum - 1];
+}
+
+function parseDate(str) {
+  if (!str) return { year: 0, month: 0, day: 0 };
+  if (str.includes('-')) {
+    const [y, m, d] = str.split('-').map(Number);
+    return { year: y, month: m, day: d };
+  }
+  const [d, m, y] = str.split('.').map(Number);
+  return { year: y, month: m, day: d };
+}
+
+function getAllMonthPeople(month) {
+  return allPeople
+    .filter(p => parseDate(p.birthDate).month === month)
+    .sort((a, b) => parseDate(a.birthDate).day - parseDate(b.birthDate).day);
+}
+
+function getThisWeekPeople(today) {
+  const dayOfWeek = today.getDay();
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() + mondayOffset);
+  monday.setHours(0, 0, 0, 0);
+  
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  return allPeople.filter(p => {
+    const d = parseDate(p.birthDate);
+    const thisYear = today.getFullYear();
+    let bd = new Date(thisYear, d.month - 1, d.day);
+    return bd >= monday && bd <= sunday;
+  }).sort((a, b) => {
+    const da = parseDate(a.birthDate);
+    const db = parseDate(b.birthDate);
+    return da.day - db.day;
+  });
+}
+
+const GREETING_TEMPLATES = [
+  '{name}, с днём рождения! Пусть каждый день приносит что-то хорошее.',
+  'Поздравляю, {name}! Желаю здоровья, сил и людей рядом, на которых можно положиться.',
+  '{name}, с днём рождения! Пусть этот год будет легче и интереснее предыдущего.',
+  'С днём рождения, {name}! Желаю, чтобы задуманное сбывалось без лишних усилий.',
+  '{name}, поздравляю! Пусть вокруг будет больше поводов для улыбок.',
+  'С днём рождения! {name}, желаю спокойствия, ясности и хороших новостей.',
+  '{name}, с праздником! Пусть всё важное получается, а мелочи не расстраивают.',
+  'Поздравляю с днём рождения, {name}! Желаю тепла, уюта и верных людей рядом.'
+];
+
+function generateGreeting(person) {
+  const firstName = person.fullName.split(' ')[1] || person.fullName.split(' ')[0];
+  const key = `greet_${person.fullName}`;
+  let used = JSON.parse(localStorage.getItem(key) || '[]');
+
+  if (used.length >= GREETING_TEMPLATES.length) used = [];
+
+  const available = GREETING_TEMPLATES
+    .map((t, i) => ({ t, i }))
+    .filter(x => !used.includes(x.i));
+
+  const pick = available[Math.floor(Math.random() * available.length)];
+  used.push(pick.i);
+  localStorage.setItem(key, JSON.stringify(used));
+
+  return pick.t.replace('{name}', firstName);
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  updateThemeIcon();
+
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+    updateThemeIcon();
+  });
+}
+
+function updateThemeIcon() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.querySelector('.theme-icon').textContent = isDark ? '☀️' : '🌙';
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
