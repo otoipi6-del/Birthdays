@@ -8,10 +8,10 @@ let currentUserId = null;
 let currentTab = 'all';
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Проверяем, не вернулись ли мы с официального выхода Telegram
+  // Проверяем, не вернулись ли мы с выхода
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get('logged_out') === '1') {
-    // Очищаем историю, чтобы убрать параметр из URL
+  if (urlParams.get('logout') === '1') {
+    localStorage.removeItem('tg_user_id');
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
@@ -99,12 +99,15 @@ function showLoginScreen() {
   `;
   document.getElementById('loading')?.classList.add('hidden');
 
-  // Очищаем старый виджет, если он был
+  // Принудительно пересоздаём виджет с уникальным параметром
   const oldWidget = document.getElementById('telegram-widget');
   if (oldWidget) oldWidget.innerHTML = '';
 
+  // Добавляем случайный параметр, чтобы Telegram не кэшировал сессию
+  const randomParam = '?t=' + Date.now();
+  
   const script = document.createElement('script');
-  script.src = 'https://telegram.org/js/telegram-widget.js?22';
+  script.src = 'https://telegram.org/js/telegram-widget.js?22' + randomParam;
   script.setAttribute('data-telegram-login', BOT_USERNAME);
   script.setAttribute('data-size', 'large');
   script.setAttribute('data-radius', '12');
@@ -139,16 +142,14 @@ function showAppInterface() {
   document.querySelector('.app-footer').style.display = 'block';
 }
 
-// ====== ВЫХОД (ПРИНУДИТЕЛЬНЫЙ СБРОС СЕССИИ TELEGRAM) ======
+// ====== ВЫХОД (С ПРИНУДИТЕЛЬНЫМ СБРОСОМ ЧЕРЕЗ URL) ======
 window.logout = function() {
-  // Очищаем локальные данные
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
   
-  // Перенаправляем на официальный URL выхода Telegram
-  // После выхода Telegram вернёт пользователя на наш сайт с параметром logged_out=1
-  const returnUrl = encodeURIComponent(window.location.origin + window.location.pathname + '?logged_out=1');
-  window.location.href = `https://oauth.telegram.org/logout?return_to=${returnUrl}`;
+  // Перезагружаем страницу с параметром logout=1
+  // Это заставит app.js заново инициализировать виджет с новым timestamp
+  window.location.href = window.location.pathname + '?logout=1';
 };
 
 // ====== ЗАГРУЗКА ДАННЫХ ======
