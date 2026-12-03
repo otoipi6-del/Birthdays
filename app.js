@@ -182,17 +182,17 @@ function renderMain() {
 
   let topHtml = '';
 
-  // ===== КНОПКИ ГРУПП (СВЕРХУ, НАД "СЕГОДНЯ") =====
+  // ===== КНОПКИ ГРУПП (СВЕРХУ) =====
   if (groups.length > 0) {
     topHtml += `
-      <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0;">
+      <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
         <button onclick="filterByGroup('')" 
-                style="background: var(--accent); color: #fff; border: none; border-radius: 20px; padding: 8px 16px; margin-right: 8px; font-size: 14px; cursor: pointer;">
+                class="group-btn active-group">
           Все
         </button>
         ${groups.map(g => `
           <button onclick="filterByGroup('${escapeHtml(g)}')" 
-                  style="background: var(--accent-light); color: var(--accent); border: none; border-radius: 20px; padding: 8px 16px; margin-right: 8px; font-size: 14px; cursor: pointer;">
+                  class="group-btn">
             ${escapeHtml(g)}
           </button>
         `).join('')}
@@ -257,6 +257,13 @@ function renderMain() {
 
 // ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
+  document.querySelectorAll('.group-btn').forEach(btn => {
+    btn.classList.remove('active-group');
+    if (btn.textContent.trim() === groupName || (groupName === '' && btn.textContent.trim() === 'Все')) {
+      btn.classList.add('active-group');
+    }
+  });
+
   if (!groupName) {
     renderAllMonths();
     return;
@@ -322,18 +329,44 @@ function getUniqueGroups() {
   return Array.from(groups);
 }
 
-// ====== ЭКРАН НАСТРОЕК ======
+// ====== ЭКРАН НАСТРОЕК (с алфавитом и поиском) ======
 function renderSettings() {
   currentTab = 'settings';
   updateTabButtons();
 
   const app = document.getElementById('app');
   
+  // Сортируем по алфавиту
+  const sortedPeople = [...allPeople].sort((a, b) => 
+    a.fullName.localeCompare(b.fullName, 'ru')
+  );
+
+  // Получаем уникальные первые буквы
+  const firstLetters = [...new Set(sortedPeople.map(p => p.fullName[0].toUpperCase()))].sort();
+
+  let alphabetHtml = '';
+  if (firstLetters.length > 0) {
+    alphabetHtml = `
+      <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; justify-content: center;">
+        ${firstLetters.map(letter => `
+          <button onclick="filterSettingsByLetter('${letter}')" 
+                  style="background: var(--accent-light); color: var(--accent); border: none; border-radius: 6px; padding: 4px 10px; font-size: 14px; font-weight: 600; cursor: pointer;">
+            ${letter}
+          </button>
+        `).join('')}
+        <button onclick="filterSettingsByLetter('')" 
+                style="background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 4px 10px; font-size: 14px; font-weight: 600; cursor: pointer;">
+          Все
+        </button>
+      </div>
+    `;
+  }
+
   let rows = '';
-  if (allPeople.length === 0) {
+  if (sortedPeople.length === 0) {
     rows = `<div class="row-item empty-row">Список пуст</div>`;
   } else {
-    rows = allPeople.map(p => `
+    rows = sortedPeople.map(p => `
       <div class="row-item" style="justify-content: space-between; align-items: center;">
         <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
         <div style="display: flex; gap: 8px;">
@@ -357,11 +390,49 @@ function renderSettings() {
         <button onclick="openAddForm()" class="add-btn" style="padding: 8px 16px; font-size: 14px;">+ Добавить</button>
       </div>
       <div class="card-body">
-        ${rows}
+        ${alphabetHtml}
+        <div id="settingsList">
+          ${rows}
+        </div>
       </div>
     </div>
   `;
 }
+
+window.filterSettingsByLetter = function(letter) {
+  const sortedPeople = [...allPeople].sort((a, b) => 
+    a.fullName.localeCompare(b.fullName, 'ru')
+  );
+  
+  const filtered = letter 
+    ? sortedPeople.filter(p => p.fullName[0].toUpperCase() === letter)
+    : sortedPeople;
+
+  const container = document.getElementById('settingsList');
+  if (!container) return;
+
+  let rows = '';
+  if (filtered.length === 0) {
+    rows = `<div class="row-item empty-row">Никого не найдено</div>`;
+  } else {
+    rows = filtered.map(p => `
+      <div class="row-item" style="justify-content: space-between; align-items: center;">
+        <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
+        <div style="display: flex; gap: 8px;">
+          <button onclick="editPerson(${p.rowIndex})" 
+                  style="background: none; border: none; color: var(--accent); font-size: 18px; cursor: pointer; padding: 0 4px;">
+            ✏️
+          </button>
+          <button onclick="deletePerson(${p.rowIndex}, '${escapeHtml(p.fullName)}')" 
+                  style="background: none; border: none; color: #d32f2f; font-size: 18px; cursor: pointer; padding: 0 4px;">
+            🗑
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+  container.innerHTML = rows;
+};
 
 window.deletePerson = async function(rowIndex, name) {
   if (!confirm(`Удалить «${name}» из списка?`)) return;
