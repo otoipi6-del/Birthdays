@@ -358,3 +358,22 @@ body {
   opacity: 1;
   visibility: visible;
 }
+
+/* ===== КНОПКИ ГРУПП ===== */
+.group-btn {
+  background: var(--accent-light);
+  color: var(--accent);
+  border: none;
+  border-radius: 20px;
+  padding: 8px 16px;
+  margin-right: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  pointer-events: auto; /* Гарантируем кликабельность */
+  z-index: 10; /* Поверх других элементов */
+  position: relative;
+}
+.group-btn.active-group {
+  background: var(--accent);
+  color: #fff;
+}
