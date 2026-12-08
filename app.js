@@ -7,6 +7,61 @@ let allPeople = [];
 let currentUserId = null;
 let currentTab = 'all';
 let currentSettingsView = 'menu';
+let authPollTimer = null;
+
+// Режим standalone (иконка на экране iPhone)
+function isStandaloneMode() {
+  return window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+}
+
+// Следим за результатом авторизации от auth-callback.html
+function startAuthWatcher() {
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'tg-auth-ready') processPendingAuth();
+  });
+  if (!authPollTimer) {
+    authPollTimer = setInterval(() => {
+      if (!currentUserId && localStorage.getItem('tg_auth_pending')) {
+        processPendingAuth();
+      }
+    }, 1000);
+  }
+}
+
+// Обрабатываем данные авторизации, сохранённые auth-callback.html
+async function processPendingAuth() {
+  const raw = localStorage.getItem('tg_auth_pending');
+  if (!raw) return;
+  localStorage.removeItem('tg_auth_pending');
+  if (currentUserId) return;
+
+  let user;
+  try { user = JSON.parse(raw); } catch (e) { return; }
+  await loginOnServer(user);
+}
+
+// Общая логика входа: проверка на сервере (GAS) и сохранение сессии
+async function loginOnServer(user) {
+  try {
+    const resp = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'login', authData: user })
+    });
+    const data = await resp.json();
+    if (!data.ok) {
+      alert('Сервер: ' + (data.error || 'Ошибка'));
+      return;
+    }
+    currentUserId = data.userId;
+    localStorage.setItem('tg_user_id', data.userId);
+    showAppInterface();
+    loadBirthdays();
+  } catch (e) {
+    alert('Ошибка соединения: ' + e.message);
+  }
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
@@ -28,8 +83,11 @@ function initBackToTop() {
   });
 
   window.addEventListener('scroll', () => {
-    if (window.scrollY > 300) btn.classList.add('show');
-    else btn.classList.remove('show');
+    if (window.scrollY > 300) {
+      btn.classList.add('show');
+    } else {
+      btn.classList.remove('show');
+    }
   });
 }
 
@@ -54,13 +112,17 @@ function initTabs() {
 
 function updateTabButtons() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
-    if (btn.dataset.tab === currentTab) btn.classList.add('active');
-    else btn.classList.remove('active');
+    if (btn.dataset.tab === currentTab) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
   });
 }
 
-// ====== АВТОРИЗАЦИЯ (TELEGRAM LOGIN WIDGET) ======
+// ====== АВТОРИЗАЦИЯ ======
 function checkAuth() {
+  startAuthWatcher();
   const savedId = localStorage.getItem('tg_user_id');
   if (savedId) {
     currentUserId = savedId;
@@ -93,29 +155,20 @@ function showLoginScreen() {
   script.setAttribute('data-telegram-login', BOT_USERNAME);
   script.setAttribute('data-size', 'large');
   script.setAttribute('data-radius', '12');
-  script.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  if (isStandaloneMode()) {
+    // В standalone-режиме (иконка на экране) виджет не может вернуть
+    // результат через callback — используем redirect на свою страницу,
+    // которая пишет результат в localStorage этого же web-view.
+    const base = location.href.substring(0, location.href.lastIndexOf('/') + 1);
+    script.setAttribute('data-auth-url', base + 'auth-callback.html');
+  } else {
+    script.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  }
   script.setAttribute('data-request-access', 'write');
   document.getElementById('telegram-widget').appendChild(script);
 
-  window.onTelegramAuth = async function(user) {
-    try {
-      const resp = await fetch(GAS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ action: 'login', authData: user })
-      });
-      const data = await resp.json();
-      if (!data.ok) {
-        alert('Сервер: ' + (data.error || 'Ошибка'));
-        return;
-      }
-      currentUserId = data.userId;
-      localStorage.setItem('tg_user_id', data.userId);
-      showAppInterface();
-      loadBirthdays();
-    } catch (e) {
-      alert('Ошибка соединения: ' + e.message);
-    }
+  window.onTelegramAuth = function(user) {
+    loginOnServer(user);
   };
 }
 
@@ -149,8 +202,11 @@ async function loadBirthdays() {
     allPeople = data.people || [];
     
     if (currentTab === 'settings') {
-      if (currentSettingsView === 'list') renderSettingsList();
-      else renderSettingsMenu();
+      if (currentSettingsView === 'list') {
+        renderSettingsList();
+      } else {
+        renderSettingsMenu();
+      }
     } else {
       renderMain();
     }
@@ -179,18 +235,28 @@ function renderMain() {
 
   let topHtml = '';
 
+  // ===== КНОПКИ ГРУПП С КОЛИЧЕСТВОМ =====
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
-        <button onclick="filterByGroup('')" class="group-btn active-group">Все-${allPeople.length}</button>
+        <button onclick="filterByGroup('')" 
+                class="group-btn active-group">
+          Все-${allPeople.length}
+        </button>
         ${groups.map(g => {
           const count = allPeople.filter(p => p.group === g).length;
-          return `<button onclick="filterByGroup('${escapeHtml(g)}')" class="group-btn">${escapeHtml(g)}-${count}</button>`;
+          return `
+            <button onclick="filterByGroup('${escapeHtml(g)}')" 
+                    class="group-btn">
+              ${escapeHtml(g)}-${count}
+            </button>
+          `;
         }).join('')}
       </div>
     `;
   }
 
+  // Карточка "Сегодня"
   const dateStr = formatDate(today);
   topHtml += `
     <div class="today-card">
@@ -202,7 +268,12 @@ function renderMain() {
         ${todayPeople.length > 0 
           ? todayPeople.map(p => {
               const age = today.getFullYear() - parseDate(p.birthDate).year;
-              return `<div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${age} лет</span></div>`;
+              return `
+                <div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')">
+                  <span class="row-name">${escapeHtml(p.fullName)}</span>
+                  <span class="row-date">${age} лет</span>
+                </div>
+              `;
             }).join('')
           : `<div class="row-item empty-row">Нет именинников</div>`
         }
@@ -210,6 +281,7 @@ function renderMain() {
     </div>
   `;
 
+  // Карточка "На этой неделе"
   topHtml += `
     <div class="card-block">
       <div class="card-header">На этой неделе</div>
@@ -219,7 +291,12 @@ function renderMain() {
               const d = parseDate(p.birthDate);
               const isPast = d.day < todayDay;
               const dateLabel = `${d.day} ${getMonthShort(d.month)}`;
-              return `<div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${dateLabel}</span></div>`;
+              return `
+                <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
+                  <span class="row-name">${escapeHtml(p.fullName)}</span>
+                  <span class="row-date">${dateLabel}</span>
+                </div>
+              `;
             }).join('')
           : `<div class="row-item empty-row">Нет именинников</div>`
         }
@@ -227,19 +304,27 @@ function renderMain() {
     </div>
   `;
 
-  app.innerHTML = `${topHtml}<section id="allMonths" class="months-container"></section>`;
+  app.innerHTML = `
+    ${topHtml}
+    <section id="allMonths" class="months-container"></section>
+  `;
   renderAllMonths();
 }
 
 // ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
-  document.querySelectorAll('.group-btn').forEach(btn => btn.classList.remove('active-group'));
+  document.querySelectorAll('.group-btn').forEach(btn => {
+    btn.classList.remove('active-group');
+  });
 
   const buttons = document.querySelectorAll('.group-btn');
   buttons.forEach(btn => {
     const text = btn.textContent.trim();
-    if (groupName === '' && text.startsWith('Все')) btn.classList.add('active-group');
-    else if (text.startsWith(groupName + '-')) btn.classList.add('active-group');
+    if (groupName === '' && text.startsWith('Все')) {
+      btn.classList.add('active-group');
+    } else if (text.startsWith(groupName + '-')) {
+      btn.classList.add('active-group');
+    }
   });
 
   if (!groupName) {
@@ -281,7 +366,12 @@ function renderFilteredMonths(peopleList) {
         const d = parseDate(p.birthDate);
         const isPast = m < curMonth || (m === curMonth && d.day < curDay);
         const dateLabel = `${d.day} ${getMonthShort(m)}`;
-        return `<div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${dateLabel}</span></div>`;
+        return `
+          <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
+            <span class="row-name">${escapeHtml(p.fullName)}</span>
+            <span class="row-date">${dateLabel}</span>
+          </div>
+        `;
       }).join('');
     }
 
@@ -566,8 +656,12 @@ window.openAddForm = function(isEdit = false, person = null) {
 window.toggleCustomGroup = function() {
   const select = document.getElementById('addGroupSelect');
   const customInput = document.getElementById('addGroupCustom');
-  if (select.value === 'Другое') customInput.style.display = 'block';
-  else { customInput.style.display = 'none'; customInput.value = ''; }
+  if (select.value === 'Другое') {
+    customInput.style.display = 'block';
+  } else {
+    customInput.style.display = 'none';
+    customInput.value = '';
+  }
 };
 
 window.closeAddForm = function() {
