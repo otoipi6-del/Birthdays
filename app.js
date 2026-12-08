@@ -28,11 +28,8 @@ function initBackToTop() {
   });
 
   window.addEventListener('scroll', () => {
-    if (window.scrollY > 300) {
-      btn.classList.add('show');
-    } else {
-      btn.classList.remove('show');
-    }
+    if (window.scrollY > 300) btn.classList.add('show');
+    else btn.classList.remove('show');
   });
 }
 
@@ -57,15 +54,12 @@ function initTabs() {
 
 function updateTabButtons() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
-    if (btn.dataset.tab === currentTab) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
+    if (btn.dataset.tab === currentTab) btn.classList.add('active');
+    else btn.classList.remove('active');
   });
 }
 
-// ====== АВТОРИЗАЦИЯ ======
+// ====== АВТОРИЗАЦИЯ (TELEGRAM LOGIN WIDGET) ======
 function checkAuth() {
   const savedId = localStorage.getItem('tg_user_id');
   if (savedId) {
@@ -155,11 +149,8 @@ async function loadBirthdays() {
     allPeople = data.people || [];
     
     if (currentTab === 'settings') {
-      if (currentSettingsView === 'list') {
-        renderSettingsList();
-      } else {
-        renderSettingsMenu();
-      }
+      if (currentSettingsView === 'list') renderSettingsList();
+      else renderSettingsMenu();
     } else {
       renderMain();
     }
@@ -188,28 +179,18 @@ function renderMain() {
 
   let topHtml = '';
 
-  // ===== КНОПКИ ГРУПП С КОЛИЧЕСТВОМ =====
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
-        <button onclick="filterByGroup('')" 
-                class="group-btn active-group">
-          Все-${allPeople.length}
-        </button>
+        <button onclick="filterByGroup('')" class="group-btn active-group">Все-${allPeople.length}</button>
         ${groups.map(g => {
           const count = allPeople.filter(p => p.group === g).length;
-          return `
-            <button onclick="filterByGroup('${escapeHtml(g)}')" 
-                    class="group-btn">
-              ${escapeHtml(g)}-${count}
-            </button>
-          `;
+          return `<button onclick="filterByGroup('${escapeHtml(g)}')" class="group-btn">${escapeHtml(g)}-${count}</button>`;
         }).join('')}
       </div>
     `;
   }
 
-  // Карточка "Сегодня"
   const dateStr = formatDate(today);
   topHtml += `
     <div class="today-card">
@@ -221,12 +202,7 @@ function renderMain() {
         ${todayPeople.length > 0 
           ? todayPeople.map(p => {
               const age = today.getFullYear() - parseDate(p.birthDate).year;
-              return `
-                <div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')">
-                  <span class="row-name">${escapeHtml(p.fullName)}</span>
-                  <span class="row-date">${age} лет</span>
-                </div>
-              `;
+              return `<div class="row-item" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${age} лет</span></div>`;
             }).join('')
           : `<div class="row-item empty-row">Нет именинников</div>`
         }
@@ -234,7 +210,6 @@ function renderMain() {
     </div>
   `;
 
-  // Карточка "На этой неделе"
   topHtml += `
     <div class="card-block">
       <div class="card-header">На этой неделе</div>
@@ -244,12 +219,7 @@ function renderMain() {
               const d = parseDate(p.birthDate);
               const isPast = d.day < todayDay;
               const dateLabel = `${d.day} ${getMonthShort(d.month)}`;
-              return `
-                <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
-                  <span class="row-name">${escapeHtml(p.fullName)}</span>
-                  <span class="row-date">${dateLabel}</span>
-                </div>
-              `;
+              return `<div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${dateLabel}</span></div>`;
             }).join('')
           : `<div class="row-item empty-row">Нет именинников</div>`
         }
@@ -257,27 +227,19 @@ function renderMain() {
     </div>
   `;
 
-  app.innerHTML = `
-    ${topHtml}
-    <section id="allMonths" class="months-container"></section>
-  `;
+  app.innerHTML = `${topHtml}<section id="allMonths" class="months-container"></section>`;
   renderAllMonths();
 }
 
 // ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
-  document.querySelectorAll('.group-btn').forEach(btn => {
-    btn.classList.remove('active-group');
-  });
+  document.querySelectorAll('.group-btn').forEach(btn => btn.classList.remove('active-group'));
 
   const buttons = document.querySelectorAll('.group-btn');
   buttons.forEach(btn => {
     const text = btn.textContent.trim();
-    if (groupName === '' && text.startsWith('Все')) {
-      btn.classList.add('active-group');
-    } else if (text.startsWith(groupName + '-')) {
-      btn.classList.add('active-group');
-    }
+    if (groupName === '' && text.startsWith('Все')) btn.classList.add('active-group');
+    else if (text.startsWith(groupName + '-')) btn.classList.add('active-group');
   });
 
   if (!groupName) {
@@ -319,12 +281,7 @@ function renderFilteredMonths(peopleList) {
         const d = parseDate(p.birthDate);
         const isPast = m < curMonth || (m === curMonth && d.day < curDay);
         const dateLabel = `${d.day} ${getMonthShort(m)}`;
-        return `
-          <div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')">
-            <span class="row-name">${escapeHtml(p.fullName)}</span>
-            <span class="row-date">${dateLabel}</span>
-          </div>
-        `;
+        return `<div class="row-item ${isPast ? 'past' : ''}" onclick="showPerson('${escapeHtml(p.fullName)}')"><span class="row-name">${escapeHtml(p.fullName)}</span><span class="row-date">${dateLabel}</span></div>`;
       }).join('');
     }
 
@@ -609,12 +566,8 @@ window.openAddForm = function(isEdit = false, person = null) {
 window.toggleCustomGroup = function() {
   const select = document.getElementById('addGroupSelect');
   const customInput = document.getElementById('addGroupCustom');
-  if (select.value === 'Другое') {
-    customInput.style.display = 'block';
-  } else {
-    customInput.style.display = 'none';
-    customInput.value = '';
-  }
+  if (select.value === 'Другое') customInput.style.display = 'block';
+  else { customInput.style.display = 'none'; customInput.value = ''; }
 };
 
 window.closeAddForm = function() {
