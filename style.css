@@ -1,45 +1,45 @@
 :root {
-  --bg: #eef4f3;
+  --bg: #f7f3ee;
   --card-bg: #ffffff;
-  --text: #1a2e2b;
-  --text-muted: #6b7f7c;
-  --accent: #00796b;
-  --accent-light: #d4ece8;
-  --border: #dce4e2;
-  --gradient-start: #e0f7fa;
-  --gradient-end: #b2dfdb;
-  --shadow: 0 4px 16px rgba(0,0,0,0.06);
-  --shadow-hover: 0 6px 20px rgba(0,0,0,0.1);
+  --text: #3e2f2a;
+  --text-muted: #8b7a72;
+  --accent: #8b5e3c;
+  --accent-light: #f0e6dc;
+  --border: #e8ddd2;
+  --gradient-start: #fdf8f2;
+  --gradient-end: #f0e6dc;
+  --shadow: 0 4px 16px rgba(62, 47, 42, 0.08);
+  --shadow-hover: 0 6px 20px rgba(62, 47, 42, 0.12);
   --past-opacity: 0.45;
-  --header-bg: #004d40;
-  --header-text: #ffffff;
-  --footer-bg: #004d40;
-  --footer-text: #b2dfdb;
-  --today-gradient-start: #00796b;
-  --today-gradient-end: #004d40;
+  --header-bg: #3e2f2a;
+  --header-text: #fdf8f2;
+  --footer-bg: #3e2f2a;
+  --footer-text: #d4c5b9;
+  --today-gradient-start: #8b5e3c;
+  --today-gradient-end: #5d3a24;
   --today-text: #ffffff;
 }
 
 [data-theme="dark"] {
-  --bg: #0f1716;
-  --card-bg: #1a2422;
-  --text: #e0f2f1;
-  --text-muted: #8aa8a4;
-  --accent: #4db6ac;
-  --accent-light: #1e3330;
-  --border: #2a3d3a;
-  --gradient-start: #1e3a36;
-  --gradient-end: #162624;
+  --bg: #1a1410;
+  --card-bg: #2a211c;
+  --text: #f0e6dc;
+  --text-muted: #a89a8f;
+  --accent: #d4a373;
+  --accent-light: #3d3029;
+  --border: #3d3029;
+  --gradient-start: #2a211c;
+  --gradient-end: #1a1410;
   --shadow: 0 4px 16px rgba(0,0,0,0.5);
   --shadow-hover: 0 6px 20px rgba(0,0,0,0.7);
   --past-opacity: 0.4;
-  --header-bg: #0a1211;
-  --header-text: #e0f2f1;
-  --footer-bg: #0a1211;
-  --footer-text: #8aa8a4;
-  --today-gradient-start: #1e3a36;
-  --today-gradient-end: #0a1211;
-  --today-text: #e0f2f1;
+  --header-bg: #120e0b;
+  --header-text: #f0e6dc;
+  --footer-bg: #120e0b;
+  --footer-text: #a89a8f;
+  --today-gradient-start: #8b5e3c;
+  --today-gradient-end: #3e2f2a;
+  --today-text: #ffffff;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -55,7 +55,7 @@ body {
   padding-bottom: 70px;
 }
 
-/* ===== ШАПКА (ТЁМНАЯ) ===== */
+/* ===== ШАПКА ===== */
 .app-header {
   display: flex;
   align-items: center;
@@ -88,7 +88,7 @@ body {
 .loading, .error {
   text-align: center; padding: 40px; color: var(--text-muted);
 }
-.error { color: #d32f2f; }
+.error { color: #c0392b; }
 .hidden { display: none !important; }
 
 /* ===== ЭКРАН ВХОДА ===== */
@@ -123,21 +123,22 @@ body {
   color: var(--today-text);
   border-radius: 20px;
   margin-bottom: 20px;
-  box-shadow: 0 6px 24px rgba(0, 121, 107, 0.35);
+  box-shadow: 0 8px 28px rgba(139, 94, 60, 0.4);
   overflow: hidden;
+  border: 2px solid #d4a373;
 }
 
 .today-card .card-header {
-  background: rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.1);
   color: var(--today-text);
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255,255,255,0.15);
   padding: 16px 20px;
 }
 
 .today-card .card-header .today-date-label {
   font-size: 15px;
   font-weight: 700;
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .today-card .card-header .today-subtitle-label {
@@ -147,14 +148,15 @@ body {
 }
 
 .today-card .row-item {
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255,255,255,0.15);
   color: var(--today-text);
   padding: 14px 20px;
 }
 .today-card .row-item:last-child { border-bottom: none; }
+.today-card .row-item:hover { background: rgba(255,255,255,0.08); }
 .today-card .row-item .row-name { font-weight: 600; font-size: 15px; }
-.today-card .row-item .row-date { color: rgba(255,255,255,0.7); font-weight: 600; }
-.today-card .row-item.empty-row { color: rgba(255,255,255,0.7); }
+.today-card .row-item .row-date { color: rgba(255,255,255,0.8); font-weight: 600; }
+.today-card .row-item.empty-row { color: rgba(255,255,255,0.8); }
 
 /* ===== ОБЫЧНЫЕ КАРТОЧКИ ===== */
 .card-block {
@@ -298,7 +300,7 @@ body {
 .group-btn.active-group {
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(0,121,107,0.3);
+  box-shadow: 0 2px 8px rgba(139, 94, 60, 0.3);
 }
 
 /* ===== КНОПКА ДОБАВЛЕНИЯ ===== */
@@ -321,7 +323,7 @@ body {
 .modal-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(0,0,0,0.55);
+  background: rgba(62, 47, 42, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -401,7 +403,7 @@ body {
 }
 .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-/* ===== ФУТЕР (ТЁМНЫЙ) ===== */
+/* ===== ФУТЕР ===== */
 .app-footer {
   background: var(--footer-bg);
   color: var(--footer-text);
