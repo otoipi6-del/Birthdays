@@ -11,13 +11,14 @@
   --shadow: 0 4px 16px rgba(20, 61, 54, 0.08);
   --shadow-hover: 0 6px 20px rgba(20, 61, 54, 0.12);
   --past-opacity: 0.45;
-  --header-bg: #143d36;
-  --header-text: #e8f4f1;
-  --footer-bg: #143d36;
-  --footer-text: #9bc4bd;
+  --header-bg: #2a9d8f;
+  --header-text: #ffffff;
+  --footer-bg: #2a9d8f;
+  --footer-text: #e8f4f1;
   --today-gradient-start: #2a9d8f;
   --today-gradient-end: #1e7a6f;
   --today-text: #ffffff;
+  --page-top-bg: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -33,16 +34,28 @@
   --shadow: 0 4px 16px rgba(0,0,0,0.5);
   --shadow-hover: 0 6px 20px rgba(0,0,0,0.7);
   --past-opacity: 0.4;
-  --header-bg: #081210;
+  --header-bg: #1e7a6f;
   --header-text: #e0f2f1;
-  --footer-bg: #081210;
-  --footer-text: #8aa8a4;
+  --footer-bg: #1e7a6f;
+  --footer-text: #e0f2f1;
   --today-gradient-start: #1e7a6f;
   --today-gradient-end: #143d36;
   --today-text: #ffffff;
+  --page-top-bg: #172b27;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===== БЕЛАЯ ПОЛОСА НАД ШАПКОЙ ===== */
+body::before {
+  content: '';
+  display: block;
+  height: 8px;
+  background: var(--page-top-bg);
+  position: sticky;
+  top: 0;
+  z-index: 101;
+}
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -65,7 +78,7 @@ body {
   color: var(--header-text);
   box-shadow: 0 2px 10px rgba(0,0,0,0.15);
   position: sticky;
-  top: 0;
+  top: 8px;
   z-index: 100;
 }
 
@@ -75,12 +88,12 @@ body {
 .theme-toggle {
   width: 40px; height: 40px;
   border: none; border-radius: 50%;
-  background: rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.2);
   cursor: pointer; font-size: 20px;
   display: flex; align-items: center; justify-content: center;
   transition: background 0.2s;
 }
-.theme-toggle:hover { background: rgba(255,255,255,0.25); }
+.theme-toggle:hover { background: rgba(255,255,255,0.3); }
 
 /* ===== ОСНОВНОЙ КОНТЕНТ ===== */
 .app-main { flex: 1; padding: 16px; max-width: 640px; margin: 0 auto; width: 100%; }
@@ -422,7 +435,7 @@ body {
   border-radius: 10px; font-weight: 500;
   transition: color 0.2s, background 0.2s;
 }
-.nav-btn:hover { background: rgba(255,255,255,0.08); }
+.nav-btn:hover { background: rgba(255,255,255,0.1); }
 .nav-btn.active { color: #ffffff; font-weight: 700; }
 .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
