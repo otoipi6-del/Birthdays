@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Авторизация</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="font-family: -apple-system, sans-serif; padding: 20px; text-align: center;">
+<script>
+(function () {
+  var params = {};
+  try {
+    var usp = new URLSearchParams(location.search);
+    usp.forEach(function (v, k) { params[k] = v; });
+  } catch (e) {}
+
+  if (params.id) {
+    try { localStorage.setItem('tg_auth_pending', JSON.stringify(params)); } catch (e) {}
+  }
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: 'tg-auth-ready' }, '*');
+    }
+  } catch (e) {}
+
+  document.body.innerHTML = params.id
+    ? '<p>✅ Авторизация получена.<br>Вернитесь в приложение — вход выполнится автоматически.</p>'
+    : '<p>❌ Ошибка авторизации. Попробуйте ещё раз.</p>';
+})();
+</script>
+</body>
+</html>
