@@ -6,6 +6,7 @@ const BOT_USERNAME = 'QwikPassBot';
 let allPeople = [];
 let currentUserId = null;
 let currentTab = 'all';
+let currentSettingsView = 'menu'; // 'menu' или 'list'
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
@@ -45,7 +46,8 @@ function initTabs() {
       currentTab = tab;
       updateTabButtons();
       if (currentTab === 'settings') {
-        renderSettings();
+        currentSettingsView = 'menu';
+        renderSettingsMenu();
       } else {
         renderMain();
       }
@@ -153,7 +155,11 @@ async function loadBirthdays() {
     allPeople = data.people || [];
     
     if (currentTab === 'settings') {
-      renderSettings();
+      if (currentSettingsView === 'list') {
+        renderSettingsList();
+      } else {
+        renderSettingsMenu();
+      }
     } else {
       renderMain();
     }
@@ -182,20 +188,23 @@ function renderMain() {
 
   let topHtml = '';
 
-  // ===== КНОПКИ ГРУПП (СВЕРХУ) =====
+  // ===== КНОПКИ ГРУПП С КОЛИЧЕСТВОМ =====
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
         <button onclick="filterByGroup('')" 
                 class="group-btn active-group">
-          Все
+          Все-${allPeople.length}
         </button>
-        ${groups.map(g => `
-          <button onclick="filterByGroup('${escapeHtml(g)}')" 
-                  class="group-btn">
-            ${escapeHtml(g)}
-          </button>
-        `).join('')}
+        ${groups.map(g => {
+          const count = allPeople.filter(p => p.group === g).length;
+          return `
+            <button onclick="filterByGroup('${escapeHtml(g)}')" 
+                    class="group-btn">
+              ${escapeHtml(g)}-${count}
+            </button>
+          `;
+        }).join('')}
       </div>
     `;
   }
@@ -259,7 +268,15 @@ function renderMain() {
 window.filterByGroup = function(groupName) {
   document.querySelectorAll('.group-btn').forEach(btn => {
     btn.classList.remove('active-group');
-    if (btn.textContent.trim() === groupName || (groupName === '' && btn.textContent.trim() === 'Все')) {
+  });
+
+  // Находим нужную кнопку по тексту (без учёта количества)
+  const buttons = document.querySelectorAll('.group-btn');
+  buttons.forEach(btn => {
+    const text = btn.textContent.trim();
+    if (groupName === '' && text.startsWith('Все')) {
+      btn.classList.add('active-group');
+    } else if (text.startsWith(groupName + '-')) {
       btn.classList.add('active-group');
     }
   });
@@ -329,9 +346,31 @@ function getUniqueGroups() {
   return Array.from(groups);
 }
 
-// ====== ЭКРАН НАСТРОЕК (с алфавитом и поиском) ======
-function renderSettings() {
+// ====== ЭКРАН НАСТРОЕК: МЕНЮ ======
+function renderSettingsMenu() {
   currentTab = 'settings';
+  currentSettingsView = 'menu';
+  updateTabButtons();
+
+  const app = document.getElementById('app');
+  
+  app.innerHTML = `
+    <div class="card-block">
+      <div class="card-header">Настройки</div>
+      <div class="card-body">
+        <div class="row-item" onclick="renderSettingsList()" style="cursor: pointer;">
+          <span class="row-name">📋 Список именинников</span>
+          <span style="color: var(--text-muted);">→</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ====== ЭКРАН НАСТРОЕК: СПИСОК ======
+function renderSettingsList() {
+  currentTab = 'settings';
+  currentSettingsView = 'list';
   updateTabButtons();
 
   const app = document.getElementById('app');
@@ -368,7 +407,7 @@ function renderSettings() {
   } else {
     rows = sortedPeople.map(p => `
       <div class="row-item" style="justify-content: space-between; align-items: center;">
-        <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
+        <span class="row-name" style="flex: 1; cursor: pointer;" onclick="showPersonFromSettings('${escapeHtml(p.fullName)}')">${escapeHtml(p.fullName)}</span>
         <div style="display: flex; gap: 8px;">
           <button onclick="editPerson(${p.rowIndex})" 
                   style="background: none; border: none; color: var(--accent); font-size: 18px; cursor: pointer; padding: 0 4px;">
@@ -384,9 +423,12 @@ function renderSettings() {
   }
 
   app.innerHTML = `
+    <div style="padding: 10px 0;">
+      <button onclick="renderSettingsMenu()" class="back-btn">← Назад в настройки</button>
+    </div>
     <div class="card-block">
       <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
-        <span>Редактирование списка</span>
+        <span>Список именинников</span>
         <button onclick="openAddForm()" class="add-btn" style="padding: 8px 16px; font-size: 14px;">+ Добавить</button>
       </div>
       <div class="card-body">
@@ -417,7 +459,7 @@ window.filterSettingsByLetter = function(letter) {
   } else {
     rows = filtered.map(p => `
       <div class="row-item" style="justify-content: space-between; align-items: center;">
-        <span class="row-name" style="flex: 1;">${escapeHtml(p.fullName)}</span>
+        <span class="row-name" style="flex: 1; cursor: pointer;" onclick="showPersonFromSettings('${escapeHtml(p.fullName)}')">${escapeHtml(p.fullName)}</span>
         <div style="display: flex; gap: 8px;">
           <button onclick="editPerson(${p.rowIndex})" 
                   style="background: none; border: none; color: var(--accent); font-size: 18px; cursor: pointer; padding: 0 4px;">
@@ -434,6 +476,47 @@ window.filterSettingsByLetter = function(letter) {
   container.innerHTML = rows;
 };
 
+// ====== КАРТОЧКА ИЗ НАСТРОЕК ======
+window.showPersonFromSettings = function(fullName) {
+  const person = allPeople.find(p => p.fullName === fullName);
+  if (!person) return;
+
+  const app = document.getElementById('app');
+  const today = new Date();
+  const birthYear = parseDate(person.birthDate).year;
+  const age = today.getFullYear() - birthYear;
+  const greeting = generateGreeting(person);
+  
+  let tgLink = '#';
+  if (person.telegramId) {
+    tgLink = `tg://user?id=${person.telegramId}`;
+  } else if (person.telegramUsername) {
+    tgLink = `https://t.me/${person.telegramUsername.replace('@', '')}`;
+  }
+
+  app.innerHTML = `
+    <div style="padding: 10px 0;">
+      <button onclick="renderSettingsList()" class="back-btn">← Назад к списку</button>
+    </div>
+    <div class="person-detail-card">
+      <div class="name">${escapeHtml(person.fullName)}</div>
+      <div class="age">${age} <span class="age-label">лет</span></div>
+      <div class="birth-date">Дата рождения: ${formatDate(new Date(person.birthDate))}</div>
+      ${person.group ? `<div class="birth-date">Группа: ${escapeHtml(person.group)}</div>` : ''}
+      
+      <a href="${tgLink}" target="_blank" class="greet-btn">
+        ✈️ Написать в Telegram
+      </a>
+      
+      <div class="greeting-box">
+        <div class="greeting-title">Поздравление:</div>
+        <div class="greeting-text">${escapeHtml(greeting)}</div>
+      </div>
+    </div>
+  `;
+};
+
+// ====== УДАЛЕНИЕ / РЕДАКТИРОВАНИЕ ======
 window.deletePerson = async function(rowIndex, name) {
   if (!confirm(`Удалить «${name}» из списка?`)) return;
 
@@ -456,7 +539,6 @@ window.deletePerson = async function(rowIndex, name) {
   }
 };
 
-// ====== РЕДАКТИРОВАНИЕ ======
 window.editPerson = function(rowIndex) {
   const person = allPeople.find(p => p.rowIndex === rowIndex);
   if (!person) return;
@@ -478,7 +560,8 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? person.group || '' : '';
 
-  const groupOptions = ['', 'Родственники', 'Друзья', 'Коллеги', 'Другое'].map(g => 
+  // Убрали «Коллеги» из списка
+  const groupOptions = ['', 'Родственники', 'Друзья', 'Другое'].map(g => 
     `<option value="${g}" ${group === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
   ).join('');
 
