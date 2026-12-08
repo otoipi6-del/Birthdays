@@ -4,8 +4,8 @@
   "description": "Дни рождения коллег и друзей",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#e0f2f1",
-  "theme_color": "#00796b",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "icons/favicon-42x42.png",
