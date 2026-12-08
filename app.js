@@ -1,12 +1,12 @@
 // ====== НАСТРОЙКИ ======
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwdahigdXXE8kfyvRcyStG4nBb2WbP37ST94JxvRHjPMdkYUSditZ_bWFimsAkjFbJapg/exec';
-const BOT_USERNAME = 'QwikPassBot';
+const BOT_USERNAME = 'Days_Birth_bot';
 // =======================
 
 let allPeople = [];
 let currentUserId = null;
 let currentTab = 'all';
-let currentSettingsView = 'menu'; // 'menu' или 'list'
+let currentSettingsView = 'menu';
 
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
@@ -212,10 +212,10 @@ function renderMain() {
   // Карточка "Сегодня"
   const dateStr = formatDate(today);
   topHtml += `
-    <div class="card-block">
+    <div class="today-card">
       <div class="card-header">
-        ${dateStr}
-        <div style="font-size: 14px; font-weight: 400; color: var(--text); margin-top: 2px;">Сегодня день рождения</div>
+        <div class="today-date-label">${dateStr}</div>
+        <div class="today-subtitle-label">Сегодня день рождения</div>
       </div>
       <div class="card-body">
         ${todayPeople.length > 0 
@@ -270,7 +270,6 @@ window.filterByGroup = function(groupName) {
     btn.classList.remove('active-group');
   });
 
-  // Находим нужную кнопку по тексту (без учёта количества)
   const buttons = document.querySelectorAll('.group-btn');
   buttons.forEach(btn => {
     const text = btn.textContent.trim();
@@ -375,12 +374,10 @@ function renderSettingsList() {
 
   const app = document.getElementById('app');
   
-  // Сортируем по алфавиту
   const sortedPeople = [...allPeople].sort((a, b) => 
     a.fullName.localeCompare(b.fullName, 'ru')
   );
 
-  // Получаем уникальные первые буквы
   const firstLetters = [...new Set(sortedPeople.map(p => p.fullName[0].toUpperCase()))].sort();
 
   let alphabetHtml = '';
@@ -560,7 +557,6 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? person.group || '' : '';
 
-  // Убрали «Коллеги» из списка
   const groupOptions = ['', 'Родственники', 'Друзья', 'Другое'].map(g => 
     `<option value="${g}" ${group === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
   ).join('');
