@@ -1,5 +1,5 @@
 :root {
-  --bg: #e8f4f1;
+  --bg: #ffffff;
   --card-bg: #ffffff;
   --text: #143d36;
   --text-muted: #5c7d76;
@@ -76,7 +76,8 @@ body {
   z-index: 100;
 }
 
-.header-logo { width: 34px; height: 34px; border-radius: 10px; }
+.header-logo { width: 34px; height: 34px; border-radius: 10px; cursor: pointer; transition: transform 0.15s; }
+.header-logo:active { transform: scale(0.9); }
 .header-title { font-size: 19px; font-weight: 700; letter-spacing: 0.3px; }
 
 .theme-toggle {
@@ -175,6 +176,7 @@ body {
 /* ===== ОБЫЧНЫЕ КАРТОЧКИ ===== */
 .card-block {
   background: var(--card-bg);
+  border: 1px solid var(--border);
   border-radius: 18px;
   margin-bottom: 20px;
   box-shadow: var(--shadow);
@@ -282,7 +284,7 @@ body {
 /* ===== МЕСЯЦЫ ===== */
 .months-container { margin-top: 0; }
 .month-card {
-  background: var(--card-bg); border-radius: 18px;
+  background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px;
   margin-bottom: 16px; box-shadow: var(--shadow); overflow: hidden;
   transition: box-shadow 0.2s;
 }
