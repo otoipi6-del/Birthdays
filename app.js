@@ -7,6 +7,7 @@ let allPeople = [];
 let currentUserId = null;
 let currentTab = 'all';
 let currentSettingsView = 'menu';
+let currentGroupFilter = '';
 let authPollTimer = null;
 
 // Режим standalone (иконка на экране iPhone)
@@ -225,12 +226,17 @@ function renderMain() {
   const todayMonth = today.getMonth() + 1;
   const todayDay = today.getDate();
 
-  const todayPeople = allPeople.filter(p => {
+  // Фильтр группы действует на все карточки главного экрана
+  const visiblePeople = currentGroupFilter
+    ? allPeople.filter(p => p.group === currentGroupFilter)
+    : allPeople;
+
+  const todayPeople = visiblePeople.filter(p => {
     const d = parseDate(p.birthDate);
     return d.month === todayMonth && d.day === todayDay;
   });
 
-  const weekPeople = getThisWeekPeople(today);
+  const weekPeople = getThisWeekPeople(today, visiblePeople);
   const groups = getUniqueGroups();
 
   let topHtml = '';
@@ -240,14 +246,14 @@ function renderMain() {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
         <button onclick="filterByGroup('')" 
-                class="group-btn active-group">
+                class="group-btn ${currentGroupFilter === '' ? 'active-group' : ''}">
           Все-${allPeople.length}
         </button>
         ${groups.map(g => {
           const count = allPeople.filter(p => p.group === g).length;
           return `
             <button onclick="filterByGroup('${escapeHtml(g)}')" 
-                    class="group-btn">
+                    class="group-btn ${currentGroupFilter === g ? 'active-group' : ''}">
               ${escapeHtml(g)}-${count}
             </button>
           `;
@@ -313,26 +319,8 @@ function renderMain() {
 
 // ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
-  document.querySelectorAll('.group-btn').forEach(btn => {
-    btn.classList.remove('active-group');
-  });
-
-  const buttons = document.querySelectorAll('.group-btn');
-  buttons.forEach(btn => {
-    const text = btn.textContent.trim();
-    if (groupName === '' && text.startsWith('Все')) {
-      btn.classList.add('active-group');
-    } else if (text.startsWith(groupName + '-')) {
-      btn.classList.add('active-group');
-    }
-  });
-
-  if (!groupName) {
-    renderAllMonths();
-    return;
-  }
-  const filtered = allPeople.filter(p => p.group === groupName);
-  renderFilteredMonths(filtered);
+  currentGroupFilter = groupName;
+  renderMain();
 };
 
 function renderFilteredMonths(peopleList) {
@@ -604,8 +592,16 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? person.group || '' : '';
 
-  const groupOptions = ['', 'Родственники', 'Друзья', 'Другое'].map(g => 
-    `<option value="${g}" ${group === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
+  const STANDARD_GROUPS = ['Родственники', 'Друзья', 'Другое'];
+  let selectVal = group;
+  let customVal = '';
+  if (group && !STANDARD_GROUPS.includes(group)) {
+    // Группа введена вручную в таблице — показываем её в поле "Своя группа"
+    selectVal = 'Другое';
+    customVal = group;
+  }
+  const groupOptions = ['', ...STANDARD_GROUPS].map(g => 
+    `<option value="${g}" ${selectVal === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
   ).join('');
 
   modal.innerHTML = `
@@ -644,7 +640,7 @@ window.openAddForm = function(isEdit = false, person = null) {
           <select id="addGroupSelect" onchange="toggleCustomGroup()">
             ${groupOptions}
           </select>
-          <input type="text" id="addGroupCustom" value="${group === 'Другое' ? group : ''}" placeholder="Своя группа" style="margin-top: 8px; display: ${group === 'Другое' ? 'block' : 'none'};">
+          <input type="text" id="addGroupCustom" value="${escapeHtml(customVal)}" placeholder="Своя группа" style="margin-top: 8px; display: ${selectVal === 'Другое' ? 'block' : 'none'};">
         </div>
         <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
       </form>
@@ -789,7 +785,7 @@ function getAllMonthPeople(month) {
     .sort((a, b) => parseDate(a.birthDate).day - parseDate(b.birthDate).day);
 }
 
-function getThisWeekPeople(today) {
+function getThisWeekPeople(today, list = allPeople) {
   const dayOfWeek = today.getDay();
   const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
   const monday = new Date(today);
@@ -800,7 +796,7 @@ function getThisWeekPeople(today) {
   sunday.setDate(monday.getDate() + 6);
   sunday.setHours(23, 59, 59, 999);
 
-  return allPeople.filter(p => {
+  return list.filter(p => {
     const d = parseDate(p.birthDate);
     const thisYear = today.getFullYear();
     let bd = new Date(thisYear, d.month - 1, d.day);
