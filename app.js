@@ -226,7 +226,7 @@ function renderMain() {
   const todayMonth = today.getMonth() + 1;
   const todayDay = today.getDate();
 
-  // Фильтр группы действует на все карточки главного экрана
+  // Фильтр группы действует на ВСЕ карточки главного экрана
   const visiblePeople = currentGroupFilter
     ? allPeople.filter(p => p.group === currentGroupFilter)
     : allPeople;
@@ -314,7 +314,7 @@ function renderMain() {
     ${topHtml}
     <section id="allMonths" class="months-container"></section>
   `;
-  renderAllMonths();
+  renderFilteredMonths(visiblePeople);
 }
 
 // ====== ФИЛЬТР ПО ГРУППЕ ======
@@ -375,9 +375,9 @@ function renderFilteredMonths(peopleList) {
 function getUniqueGroups() {
   const groups = new Set();
   allPeople.forEach(p => {
-    if (p.group) groups.add(p.group);
+    if (p.group && p.group !== 'Другое') groups.add(p.group);
   });
-  return Array.from(groups);
+  return Array.from(groups).sort();
 }
 
 // ====== ЭКРАН НАСТРОЕК: МЕНЮ ======
@@ -592,17 +592,19 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? person.group || '' : '';
 
-  const STANDARD_GROUPS = ['Родственники', 'Друзья', 'Другое'];
+  // «Другое» — только триггер для ввода своего названия, не сохраняется как значение
+  const STANDARD_GROUPS = ['Родственники', 'Друзья'];
   let selectVal = group;
   let customVal = '';
-  if (group && !STANDARD_GROUPS.includes(group)) {
+  if (group && ![...STANDARD_GROUPS, 'Другое'].includes(group)) {
     // Группа введена вручную в таблице — показываем её в поле "Своя группа"
     selectVal = 'Другое';
     customVal = group;
   }
-  const groupOptions = ['', ...STANDARD_GROUPS].map(g => 
-    `<option value="${g}" ${selectVal === g ? 'selected' : ''}>${g || '— не указана —'}</option>`
-  ).join('');
+  const groupOptions = ['', ...STANDARD_GROUPS, 'Другое'].map(g => {
+    const label = g === 'Другое' ? 'Другое (ввести название)' : (g || '— не указана —');
+    return `<option value="${g}" ${selectVal === g ? 'selected' : ''}>${label}</option>`;
+  }).join('');
 
   modal.innerHTML = `
     <div class="modal-content">
@@ -674,6 +676,12 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
 
   const groupSelect = document.getElementById('addGroupSelect').value;
   const groupCustom = document.getElementById('addGroupCustom').value.trim();
+  if (groupSelect === 'Другое' && !groupCustom) {
+    alert('Введите название своей группы');
+    btn.disabled = false;
+    btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
+    return;
+  }
   const finalGroup = groupSelect === 'Другое' ? groupCustom : groupSelect;
 
   const data = {
@@ -751,11 +759,6 @@ window.showPerson = function(fullName) {
     </div>
   `;
 };
-
-// ====== ВСЕ 12 МЕСЯЦЕВ ======
-function renderAllMonths() {
-  renderFilteredMonths(allPeople);
-}
 
 // ====== УТИЛИТЫ ======
 function formatDate(date) {
