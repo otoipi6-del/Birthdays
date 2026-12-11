@@ -634,7 +634,7 @@ window.openAddForm = function(isEdit = false, person = null) {
         </div>
         <div class="form-group">
           <label>Группа</label>
-          <input type="text" id="addGroup" list="groupDatalist" value="${escapeHtml(group)}" placeholder="Свое название" autocomplete="off">
+          <input type="text" id="addGroup" list="groupDatalist" value="${escapeHtml(group)}" placeholder="Введите название" autocomplete="off">
           <datalist id="groupDatalist">
             ${datalistHtml}
           </datalist>
