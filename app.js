@@ -578,6 +578,8 @@ window.editPerson = function(rowIndex) {
 };
 
 // ====== ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ ======
+// Одно поле «Группа»: при наборе текста показывает подсказки
+// (существующие группы), можно выбрать из списка или ввести любое своё название.
 window.openAddForm = function(isEdit = false, person = null) {
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
@@ -590,21 +592,14 @@ window.openAddForm = function(isEdit = false, person = null) {
   const birthDate = person ? person.birthDate : '';
   const telegram = person ? person.telegramUsername || '' : '';
   const telegramId = person ? person.telegramId || '' : '';
-  const group = person ? person.group || '' : '';
+  const group = person ? (person.group || '') : '';
 
-  // «Другое» — только триггер для ввода своего названия, не сохраняется как значение
+  // Подсказки: стандартные группы + уже существующие свои названия
   const STANDARD_GROUPS = ['Родственники', 'Друзья'];
-  let selectVal = group;
-  let customVal = '';
-  if (group && ![...STANDARD_GROUPS, 'Другое'].includes(group)) {
-    // Группа введена вручную в таблице — показываем её в поле "Своя группа"
-    selectVal = 'Другое';
-    customVal = group;
-  }
-  const groupOptions = ['', ...STANDARD_GROUPS, 'Другое'].map(g => {
-    const label = g === 'Другое' ? 'Другое (ввести название)' : (g || '— не указана —');
-    return `<option value="${g}" ${selectVal === g ? 'selected' : ''}>${label}</option>`;
-  }).join('');
+  const existingGroups = getUniqueGroups().filter(g => !STANDARD_GROUPS.includes(g));
+  const suggestions = [...STANDARD_GROUPS, ...existingGroups];
+
+  const datalistHtml = suggestions.map(g => `<option value="${escapeHtml(g)}">`).join('');
 
   modal.innerHTML = `
     <div class="modal-content">
@@ -639,27 +634,16 @@ window.openAddForm = function(isEdit = false, person = null) {
         </div>
         <div class="form-group">
           <label>Группа</label>
-          <select id="addGroupSelect" onchange="toggleCustomGroup()">
-            ${groupOptions}
-          </select>
-          <input type="text" id="addGroupCustom" value="${escapeHtml(customVal)}" placeholder="Своя группа" style="margin-top: 8px; display: ${selectVal === 'Другое' ? 'block' : 'none'};">
+          <input type="text" id="addGroup" list="groupDatalist" value="${escapeHtml(group)}" placeholder="Свое название" autocomplete="off">
+          <datalist id="groupDatalist">
+            ${datalistHtml}
+          </datalist>
         </div>
         <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
       </form>
     </div>
   `;
   document.body.appendChild(modal);
-};
-
-window.toggleCustomGroup = function() {
-  const select = document.getElementById('addGroupSelect');
-  const customInput = document.getElementById('addGroupCustom');
-  if (select.value === 'Другое') {
-    customInput.style.display = 'block';
-  } else {
-    customInput.style.display = 'none';
-    customInput.value = '';
-  }
 };
 
 window.closeAddForm = function() {
@@ -674,16 +658,6 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
   btn.disabled = true;
   btn.textContent = 'Сохранение...';
 
-  const groupSelect = document.getElementById('addGroupSelect').value;
-  const groupCustom = document.getElementById('addGroupCustom').value.trim();
-  if (groupSelect === 'Другое' && !groupCustom) {
-    alert('Введите название своей группы');
-    btn.disabled = false;
-    btn.textContent = isEdit ? 'Обновить' : 'Сохранить';
-    return;
-  }
-  const finalGroup = groupSelect === 'Другое' ? groupCustom : groupSelect;
-
   const data = {
     surname: document.getElementById('addSurname').value.trim(),
     name: document.getElementById('addName').value.trim(),
@@ -691,7 +665,7 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
     birthDate: document.getElementById('addBirthDate').value,
     telegram: document.getElementById('addTelegram').value.trim(),
     telegramId: document.getElementById('addTelegramId').value.trim(),
-    group: finalGroup
+    group: document.getElementById('addGroup').value.trim()
   };
 
   const action = isEdit ? 'updateBirthday' : 'addBirthday';
