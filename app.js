@@ -10,13 +10,11 @@ let currentSettingsView = 'menu';
 let currentGroupFilter = '';
 let authPollTimer = null;
 
-// Режим standalone (иконка на экране iPhone)
 function isStandaloneMode() {
   return window.navigator.standalone === true ||
     window.matchMedia('(display-mode: standalone)').matches;
 }
 
-// Следим за результатом авторизации от auth-callback.html
 function startAuthWatcher() {
   window.addEventListener('message', (e) => {
     if (e.data && e.data.type === 'tg-auth-ready') processPendingAuth();
@@ -30,7 +28,6 @@ function startAuthWatcher() {
   }
 }
 
-// Обрабатываем данные авторизации, сохранённые auth-callback.html
 async function processPendingAuth() {
   const raw = localStorage.getItem('tg_auth_pending');
   if (!raw) return;
@@ -42,7 +39,6 @@ async function processPendingAuth() {
   await loginOnServer(user);
 }
 
-// Общая логика входа: проверка на сервере (GAS) и сохранение сессии
 async function loginOnServer(user) {
   try {
     const resp = await fetch(GAS_URL, {
@@ -71,7 +67,6 @@ document.addEventListener('DOMContentLoaded', () => {
   checkAuth();
 });
 
-// ====== КНОПКА "НАВЕРХ" ======
 function initBackToTop() {
   const btn = document.createElement('button');
   btn.id = 'backToTopBtn';
@@ -84,15 +79,11 @@ function initBackToTop() {
   });
 
   window.addEventListener('scroll', () => {
-    if (window.scrollY > 300) {
-      btn.classList.add('show');
-    } else {
-      btn.classList.remove('show');
-    }
+    if (window.scrollY > 300) btn.classList.add('show');
+    else btn.classList.remove('show');
   });
 }
 
-// ====== ВКЛАДКИ ======
 function initTabs() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -113,15 +104,11 @@ function initTabs() {
 
 function updateTabButtons() {
   document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
-    if (btn.dataset.tab === currentTab) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
+    if (btn.dataset.tab === currentTab) btn.classList.add('active');
+    else btn.classList.remove('active');
   });
 }
 
-// ====== АВТОРИЗАЦИЯ ======
 function checkAuth() {
   startAuthWatcher();
   const savedId = localStorage.getItem('tg_user_id');
@@ -175,7 +162,6 @@ function showAppInterface() {
   document.querySelector('.app-footer').style.display = 'block';
 }
 
-// ====== ВЫХОД ======
 window.logout = function() {
   localStorage.removeItem('tg_user_id');
   currentUserId = null;
@@ -183,7 +169,6 @@ window.logout = function() {
   updateTabButtons();
 };
 
-// ====== ЗАГРУЗКА ДАННЫХ ======
 async function loadBirthdays() {
   const app = document.getElementById('app');
   app.innerHTML = '<div class="loading">Загрузка...</div>';
@@ -213,7 +198,6 @@ async function loadBirthdays() {
   }
 }
 
-// ====== ГЛАВНЫЙ ЭКРАН ======
 function renderMain() {
   currentTab = 'all';
   updateTabButtons();
@@ -310,7 +294,6 @@ function renderMain() {
   renderFilteredMonths(visiblePeople);
 }
 
-// ====== ФИЛЬТР ПО ГРУППЕ ======
 window.filterByGroup = function(groupName) {
   currentGroupFilter = groupName;
   renderMain();
@@ -373,7 +356,6 @@ function getUniqueGroups() {
   return Array.from(groups).sort();
 }
 
-// ====== ЭКРАН НАСТРОЕК: МЕНЮ ======
 function renderSettingsMenu() {
   currentTab = 'settings';
   currentSettingsView = 'menu';
@@ -394,7 +376,6 @@ function renderSettingsMenu() {
   `;
 }
 
-// ====== ЭКРАН НАСТРОЕК: СПИСОК ======
 function renderSettingsList() {
   currentTab = 'settings';
   currentSettingsView = 'list';
@@ -501,7 +482,6 @@ window.filterSettingsByLetter = function(letter) {
   container.innerHTML = rows;
 };
 
-// ====== КАРТОЧКА ИЗ НАСТРОЕК ======
 window.showPersonFromSettings = function(fullName) {
   const person = allPeople.find(p => p.fullName === fullName);
   if (!person) return;
@@ -541,7 +521,6 @@ window.showPersonFromSettings = function(fullName) {
   `;
 };
 
-// ====== УДАЛЕНИЕ / РЕДАКТИРОВАНИЕ ======
 window.deletePerson = async function(rowIndex, name) {
   if (!confirm(`Удалить «${name}» из списка?`)) return;
 
@@ -585,7 +564,6 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? (person.group || '') : '';
 
-  // Определяем, какая группа выбрана
   const STANDARD_GROUPS = ['Родственники', 'Друзья'];
   const isStandard = STANDARD_GROUPS.includes(group);
   const isCustom = group && !isStandard;
@@ -623,14 +601,22 @@ window.openAddForm = function(isEdit = false, person = null) {
         </div>
         <div class="form-group">
           <label>Группа</label>
-          <select id="addGroupSelect" onchange="toggleCustomGroup()">
-            <option value="">— не указана —</option>
-            <option value="Родственники" ${group === 'Родственники' ? 'selected' : ''}>Родственники</option>
-            <option value="Друзья" ${group === 'Друзья' ? 'selected' : ''}>Друзья</option>
-            <option value="Другое" ${isCustom ? 'selected' : ''}>Свое название</option>
-          </select>
-          <input type="text" id="addGroupCustom" value="${isCustom ? escapeHtml(group) : ''}" placeholder="Введите название группы" style="margin-top: 8px; display: ${isCustom ? 'block' : 'none'};">
+          
+          <div id="groupSelectWrap" style="display: ${isCustom ? 'none' : 'block'};">
+            <select id="addGroupSelect" onchange="onGroupSelectChange()">
+              <option value="">— не указана —</option>
+              <option value="Родственники" ${group === 'Родственники' ? 'selected' : ''}>Родственники</option>
+              <option value="Друзья" ${group === 'Друзья' ? 'selected' : ''}>Друзья</option>
+              <option value="__custom__">Свое название</option>
+            </select>
+          </div>
+          
+          <div id="groupCustomWrap" style="display: ${isCustom ? 'block' : 'none'};">
+            <input type="text" id="addGroupCustom" value="${isCustom ? escapeHtml(group) : ''}" placeholder="Введите название группы">
+            <button type="button" onclick="cancelCustomGroup()" style="margin-top: 6px; background: none; border: none; color: var(--accent); font-size: 13px; cursor: pointer; padding: 0;">← Выбрать из списка</button>
+          </div>
         </div>
+        
         <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
       </form>
     </div>
@@ -638,16 +624,26 @@ window.openAddForm = function(isEdit = false, person = null) {
   document.body.appendChild(modal);
 };
 
-window.toggleCustomGroup = function() {
+window.onGroupSelectChange = function() {
   const select = document.getElementById('addGroupSelect');
-  const customInput = document.getElementById('addGroupCustom');
-  if (select.value === 'Другое') {
-    customInput.style.display = 'block';
-    customInput.focus();
-  } else {
-    customInput.style.display = 'none';
-    customInput.value = '';
+  const selectWrap = document.getElementById('groupSelectWrap');
+  const customWrap = document.getElementById('groupCustomWrap');
+  
+  if (select.value === '__custom__') {
+    selectWrap.style.display = 'none';
+    customWrap.style.display = 'block';
+    document.getElementById('addGroupCustom').focus();
   }
+};
+
+window.cancelCustomGroup = function() {
+  const selectWrap = document.getElementById('groupSelectWrap');
+  const customWrap = document.getElementById('groupCustomWrap');
+  
+  document.getElementById('addGroupCustom').value = '';
+  document.getElementById('addGroupSelect').value = '';
+  selectWrap.style.display = 'block';
+  customWrap.style.display = 'none';
 };
 
 window.closeAddForm = function() {
@@ -662,9 +658,15 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
   btn.disabled = true;
   btn.textContent = 'Сохранение...';
 
-  const groupSelect = document.getElementById('addGroupSelect').value;
-  const groupCustom = document.getElementById('addGroupCustom').value.trim();
-  const finalGroup = groupSelect === 'Другое' ? groupCustom : groupSelect;
+  const selectVal = document.getElementById('addGroupSelect').value;
+  const customVal = document.getElementById('addGroupCustom').value.trim();
+  
+  let finalGroup = '';
+  if (selectVal === '__custom__') {
+    finalGroup = customVal;
+  } else {
+    finalGroup = selectVal;
+  }
 
   const data = {
     surname: document.getElementById('addSurname').value.trim(),
@@ -702,7 +704,6 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
   }
 };
 
-// ====== ПОДРОБНАЯ КАРТОЧКА ======
 window.showPerson = function(fullName) {
   const person = allPeople.find(p => p.fullName === fullName);
   if (!person) return;
@@ -742,7 +743,6 @@ window.showPerson = function(fullName) {
   `;
 };
 
-// ====== УТИЛИТЫ ======
 function formatDate(date) {
   const months = ['января','февраля','марта','апреля','мая','июня',
                   'июля','августа','сентября','октября','ноября','декабря'];
