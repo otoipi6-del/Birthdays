@@ -157,9 +157,6 @@ function showLoginScreen() {
   script.setAttribute('data-size', 'large');
   script.setAttribute('data-radius', '12');
   if (isStandaloneMode()) {
-    // В standalone-режиме (иконка на экране) виджет не может вернуть
-    // результат через callback — используем redirect на свою страницу,
-    // которая пишет результат в localStorage этого же web-view.
     const base = location.href.substring(0, location.href.lastIndexOf('/') + 1);
     script.setAttribute('data-auth-url', base + 'auth-callback.html');
   } else {
@@ -226,7 +223,6 @@ function renderMain() {
   const todayMonth = today.getMonth() + 1;
   const todayDay = today.getDate();
 
-  // Фильтр группы действует на ВСЕ карточки главного экрана
   const visiblePeople = currentGroupFilter
     ? allPeople.filter(p => p.group === currentGroupFilter)
     : allPeople;
@@ -241,7 +237,6 @@ function renderMain() {
 
   let topHtml = '';
 
-  // ===== КНОПКИ ГРУПП С КОЛИЧЕСТВОМ =====
   if (groups.length > 0) {
     topHtml += `
       <div style="margin-bottom: 16px; overflow-x: auto; white-space: nowrap; padding: 4px 0; position: relative; z-index: 10;">
@@ -262,7 +257,6 @@ function renderMain() {
     `;
   }
 
-  // Карточка "Сегодня"
   const dateStr = formatDate(today);
   topHtml += `
     <div class="today-card">
@@ -287,7 +281,6 @@ function renderMain() {
     </div>
   `;
 
-  // Карточка "На этой неделе"
   topHtml += `
     <div class="card-block">
       <div class="card-header">На этой неделе</div>
@@ -578,8 +571,6 @@ window.editPerson = function(rowIndex) {
 };
 
 // ====== ФОРМА ДОБАВЛЕНИЯ/РЕДАКТИРОВАНИЯ ======
-// Одно поле «Группа»: при наборе текста показывает подсказки
-// (существующие группы), можно выбрать из списка или ввести любое своё название.
 window.openAddForm = function(isEdit = false, person = null) {
   const modal = document.createElement('div');
   modal.className = 'modal-overlay';
@@ -594,12 +585,10 @@ window.openAddForm = function(isEdit = false, person = null) {
   const telegramId = person ? person.telegramId || '' : '';
   const group = person ? (person.group || '') : '';
 
-  // Подсказки: стандартные группы + уже существующие свои названия
+  // Определяем, какая группа выбрана
   const STANDARD_GROUPS = ['Родственники', 'Друзья'];
-  const existingGroups = getUniqueGroups().filter(g => !STANDARD_GROUPS.includes(g));
-  const suggestions = [...STANDARD_GROUPS, ...existingGroups];
-
-  const datalistHtml = suggestions.map(g => `<option value="${escapeHtml(g)}">`).join('');
+  const isStandard = STANDARD_GROUPS.includes(group);
+  const isCustom = group && !isStandard;
 
   modal.innerHTML = `
     <div class="modal-content">
@@ -634,16 +623,31 @@ window.openAddForm = function(isEdit = false, person = null) {
         </div>
         <div class="form-group">
           <label>Группа</label>
-          <input type="text" id="addGroup" list="groupDatalist" value="${escapeHtml(group)}" placeholder="Введите название" autocomplete="off">
-          <datalist id="groupDatalist">
-            ${datalistHtml}
-          </datalist>
+          <select id="addGroupSelect" onchange="toggleCustomGroup()">
+            <option value="">— не указана —</option>
+            <option value="Родственники" ${group === 'Родственники' ? 'selected' : ''}>Родственники</option>
+            <option value="Друзья" ${group === 'Друзья' ? 'selected' : ''}>Друзья</option>
+            <option value="Другое" ${isCustom ? 'selected' : ''}>Свое название</option>
+          </select>
+          <input type="text" id="addGroupCustom" value="${isCustom ? escapeHtml(group) : ''}" placeholder="Введите название группы" style="margin-top: 8px; display: ${isCustom ? 'block' : 'none'};">
         </div>
         <button type="submit" class="submit-btn" id="addSubmitBtn">${isEdit ? 'Обновить' : 'Сохранить'}</button>
       </form>
     </div>
   `;
   document.body.appendChild(modal);
+};
+
+window.toggleCustomGroup = function() {
+  const select = document.getElementById('addGroupSelect');
+  const customInput = document.getElementById('addGroupCustom');
+  if (select.value === 'Другое') {
+    customInput.style.display = 'block';
+    customInput.focus();
+  } else {
+    customInput.style.display = 'none';
+    customInput.value = '';
+  }
 };
 
 window.closeAddForm = function() {
@@ -658,6 +662,10 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
   btn.disabled = true;
   btn.textContent = 'Сохранение...';
 
+  const groupSelect = document.getElementById('addGroupSelect').value;
+  const groupCustom = document.getElementById('addGroupCustom').value.trim();
+  const finalGroup = groupSelect === 'Другое' ? groupCustom : groupSelect;
+
   const data = {
     surname: document.getElementById('addSurname').value.trim(),
     name: document.getElementById('addName').value.trim(),
@@ -665,7 +673,7 @@ window.submitAddForm = async function(event, isEdit, rowIndex) {
     birthDate: document.getElementById('addBirthDate').value,
     telegram: document.getElementById('addTelegram').value.trim(),
     telegramId: document.getElementById('addTelegramId').value.trim(),
-    group: document.getElementById('addGroup').value.trim()
+    group: finalGroup
   };
 
   const action = isEdit ? 'updateBirthday' : 'addBirthday';
